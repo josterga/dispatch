@@ -228,6 +228,14 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .topbar-title { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
 .topbar-meta { color: var(--fg-3); font-size: 12px; margin-top: 2px; }
 .topbar-actions { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+/* Ask: no page title or stats; tabs and actions share one row (desktop; mobile hides #topbar) */
+@media (min-width: 641px) {
+  body[data-tab="ask"] #topbar { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+  body[data-tab="ask"] .topbar-top { display: contents; }
+  body[data-tab="ask"] .topbar-heading { display: none; }
+  body[data-tab="ask"] .tabs { flex: 1; min-width: 0; }
+  body[data-tab="ask"] .topbar-actions { order: 1; margin: 0 0 4px; }
+}
 
 .tabs { display: flex; gap: 2px; align-items: stretch; }
 .tab {
@@ -269,22 +277,8 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .ask-thread-hdr .ask-back { display: none; }
 .chip-x { border: none; background: none; color: inherit; cursor: pointer; padding: 0 0 0 2px; font: inherit; }
 .ask-msgs { flex: 1; overflow-y: auto; padding: 16px 20px; min-height: 0; }
-.ask-intro { max-width: 640px; color: var(--fg-2); font-size: 13.5px; line-height: 1.55; }
-.ask-intro p { margin: 0 0 10px; }
-.ask-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.ask-today { max-width: 760px; margin: 18px 0 6px; }
-.ask-today-hdr { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-3); margin-bottom: 6px; }
-.ask-today-list { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
-.ask-today-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-.ask-today-row:last-child { border-bottom: none; }
-.ask-today-main { min-width: 0; cursor: pointer; text-align: left; border: none; background: none; color: inherit; font: inherit; padding: 0; }
-.ask-today-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 500; color: var(--fg); }
-.ask-today-title .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ask-today-title .meta-mono { flex-shrink: 0; font-size: 10.5px; color: var(--fg-4); font-weight: 400; }
-.ask-today-sum { margin: 3px 0 0 15px; font-size: 12.5px; line-height: 1.45; color: var(--fg-3); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ask-today-acts { display: flex; gap: 4px; }
-.ask-today-more { display: block; width: 100%; padding: 8px 12px; border: none; border-top: 1px solid var(--line); background: transparent; color: var(--fg-3); font: inherit; font-size: 12px; cursor: pointer; }
-.ask-today-more:hover { color: var(--fg); background: var(--hover); }
+.ask-msgs.empty { display: flex; flex-direction: column; justify-content: flex-end; }
+.ask-suggest { display: flex; flex-wrap: wrap; gap: 6px; max-width: 760px; }
 .ask-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; border: none; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--link); cursor: pointer; }
 .ask-hint:hover { text-decoration: underline; }
 .ask-turn { max-width: 760px; margin-bottom: 22px; }
@@ -311,12 +305,6 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
   .ask-composer textarea { font-size: 16px; }
   .ask-composer-row { flex-wrap: wrap; }
   .ask-composer .ask-focus-sel { max-width: 100%; flex: 1 1 100%; font-size: 16px; }  /* under 16px, iOS Safari zooms in on focus */
-  .ask-today-row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px 12px; }
-  .ask-today-title { font-size: 14px; }
-  .ask-today-sum { font-size: 13.5px; -webkit-line-clamp: 3; }
-  .ask-today-acts { justify-content: flex-end; }
-  .ask-today-acts .btn { min-height: 36px; min-width: 64px; justify-content: center; }
-  .ask-today-more { padding: 12px; font-size: 13px; }
   /* Keyboard open: hide the tab bar so the composer sits on the keyboard */
   body.kb-open #mobile-tabbar { display: none; }
   body.kb-open .ask-composer { padding-bottom: 10px; }
@@ -667,6 +655,7 @@ details.log-section summary::-webkit-details-marker { display: none; }
   #sidebar { display: none; }
   #topbar { display: none; }
   #mobile-header { display: flex; }
+  body[data-mtab="ask"] #mob-title { display: none; }
   #mobile-tabbar { display: flex; }
   #main { position: relative; }
 
@@ -687,8 +676,10 @@ details.log-section summary::-webkit-details-marker { display: none; }
   #to-top { right: 14px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .digest-card-body { padding: 12px 16px 14px; }
   .digest-bullet { font-size: 13.5px; }
-  .digest-card-hdr { flex-wrap: wrap; }
-  .digest-card-title { white-space: normal; flex-basis: 0; flex-grow: 1; min-width: 120px; }
+  .digest-card-hdr { flex-wrap: wrap; row-gap: 6px; padding: 12px 14px; }
+  .digest-card-head { flex-basis: 100%; }   /* title + summary on their own line; counts and buttons below */
+  .digest-card-title { white-space: normal; }
+  .digest-card-hdr > .btn:last-child { margin-left: auto !important; }   /* chevron to the right edge */
 }
 .new-dropdown { position: relative; display: inline-flex; }
 .new-dropdown-menu {
@@ -835,7 +826,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
 }
 </style>
 </head>
-<body>
+<body data-tab="ask" data-mtab="ask">
 
 <div id="app">
   <!-- ── Sidebar ── -->
@@ -881,7 +872,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
           <button class="btn btn-ghost btn-sm" id="sb-open-btn" onclick="setSidebarCollapsed(false)" title="Show runs sidebar" style="margin-top:1px">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="14 10 16 12 14 14"/></svg>
           </button>
-          <div>
+          <div class="topbar-heading">
           <h1 class="topbar-title" id="topbar-title">Ask</h1>
           <div class="topbar-meta" id="topbar-meta"></div>
           </div>
@@ -1074,8 +1065,7 @@ let isDark = true;
 let allDispatches = [];
 let allSessions = [];
 let digestItems = [];
-let digestOpenCards = new Set(); // ids of open digest cards
-let digestSeenCards = new Set(); // ids of cards that have been initialized (default open)
+let digestOpenCards = new Set(); // ids of open digest cards; all start collapsed (easier to scan many dispatches)
 
 let runDrawerSessionId = null;
 // Queued/running jobs from /api/jobs/active, by job_id: {job_id, status, session_id, agent, dispatch_id, started_at, queue_position, step}
@@ -1455,6 +1445,7 @@ function updateTopbar() {
 const TAB_TITLES = { digest: 'Digest', dashboard: 'Dashboard', ask: 'Ask', dispatches: 'Dispatches', agents: 'Agents' };
 function setTab(tab) {
   dispatchTab = tab;
+  document.body.dataset.tab = tab;   // Ask hides the page title (CSS)
   ['digest','dashboard','ask'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
   });
@@ -1475,6 +1466,7 @@ function setDispatchesView(v) {
 // ── Mobile tab ──
 function setMobileTab(tab) {
   mobileTab = tab;
+  document.body.dataset.mtab = tab;   // Ask hides the page title (CSS)
   ['digest','dashboard','ask','runs','config'].forEach(t => {
     document.getElementById('mtab-' + t).classList.toggle('active', t === tab);
   });
@@ -1530,13 +1522,6 @@ function renderDigest() {
     const ta = a.session ? new Date(a.session.started_at).getTime() : 0;
     const tb = b.session ? new Date(b.session.started_at).getTime() : 0;
     return tb - ta;
-  });
-  sorted.forEach(({ dispatch: c }) => {
-    const id = `dc-${c.id}`;
-    if (!digestSeenCards.has(id)) {
-      digestSeenCards.add(id);
-      digestOpenCards.add(id);
-    }
   });
   const allCollapsed = digestOpenCards.size === 0;
   const chevR = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>`;
@@ -1629,7 +1614,6 @@ let askDispatchFilter = null;
 let askResearch = true;   // web on by default; untick for a digests-only message
 let askDraft = '';
 let askMobileView = 'thread'; // list | thread (mobile only); opens on the new chat with Today
-let askTodayAll = false;      // Today list in a new chat: first 12 rows, or all
 let askPollTimer = null;
 let chatCounts = {};
 
@@ -1677,7 +1661,7 @@ function startChat(draft = '', { focus = false } = {}) {
   const hadFilter = askDispatchFilter !== null;
   clearTimeout(askPollTimer);
   askThreadId = null; askThread = null; askFocus = null; askDispatchFilter = null;
-  askDraft = draft; askTodayAll = false;
+  askDraft = draft;
   askMobileView = 'thread';
   closeNewMenus();
   if (hadFilter) askThreads = [];   // the list was filtered to one dispatch; reload it unfiltered
@@ -1736,7 +1720,7 @@ async function renderAsk() {
   // Draw the thread before any await, so a caller (startChat) can focus the composer in the same tap.
   renderAskThread();
   renderAskList();
-  if (!askThreads.length) { await loadChats(); renderAskList(); }
+  if (!askThreads.length) { await loadChats(); renderAskList(); if (!askThread) renderAskMessages(); }  // chips use the chat list
 }
 
 function renderAskList() {
@@ -1756,38 +1740,44 @@ function renderAskList() {
 }
 
 const ASK_SUGGEST_FOCUS = ["What's new here since the last run?", 'Which of these matter for me?', 'Show the sources for the top item'];
-const ASK_SUGGEST = ['Anything I need to act on today?', 'Research the latest on …', 'Track … every weekday morning'];
-const ASK_TODAY_ROWS = 12;
 
-// Today's digests for an empty chat; falls back to the latest runs when nothing ran today.
-function askTodayHTML() {
-  const items = digestItems.filter(x => x.session?.content)
-    .sort((a, b) => new Date(b.session.started_at) - new Date(a.session.started_at));
-  if (!items.length) return '';
-  const today = new Date().toDateString();
-  const todays = items.filter(x => new Date(x.session.started_at).toDateString() === today);
-  const list = todays.length ? todays : items;
-  const shown = askTodayAll ? list : list.slice(0, ASK_TODAY_ROWS);
-  const rows = shown.map(({ dispatch: c, session: s }) => {
-    const { summary } = splitSummary(s.content);
-    const agentLabel = allAgents.find(a => a.name === c.agent)?.label || c.agent;
-    return `<div class="ask-today-row">
-      <button class="ask-today-main" onclick="openRunDrawer(${s.id})" title="Open this digest">
-        <div class="ask-today-title"><span class="digest-dot" style="background:${catColors(c.agent).fg}" title="${esc(agentLabel)}"></span><span class="lbl">${esc(dispatchLabel(c, 40))}</span><span class="meta-mono">${esc(fmtRelTime(s.started_at))}</span></div>
-        ${summary ? `<div class="ask-today-sum">${esc(summary)}</div>` : ''}
-      </button>
-      <div class="ask-today-acts">
-        <button class="btn btn-sm" onclick="askAbout(${s.id}, ${c.id})" title="Ask about this digest">Ask</button>
-        <button class="btn btn-ghost btn-sm" onclick="openRunDrawer(${s.id})" title="Open this digest">Open</button>
-      </div>
-    </div>`;
-  }).join('');
-  const more = list.length > ASK_TODAY_ROWS
-    ? `<button class="ask-today-more" onclick="askTodayAll=!askTodayAll;renderAskMessages()">${askTodayAll ? 'Show fewer' : `Show all (${list.length})`}</button>` : '';
-  return `<section class="ask-today">
-    <div class="ask-today-hdr">${todays.length ? `Today · ${todays.length}` : 'Latest'}</div>
-    <div class="ask-today-list">${rows}${more}</div>
-  </section>`;
+// Suggestion chips for a new chat, built from recent runs and chats (at most 4):
+// digests with a run newer than the last chat about them, then fresh digests (chatted-about ones first),
+// a cross-digest question when several are fresh, the latest recent chat to continue, then generic starters.
+function askSuggestions() {
+  const out = [];
+  // Data-driven chips take up to 3 slots, so at least one starter always shows.
+  const add = (s, cap = 3) => { if (out.length < cap && !out.some(o => o.text === s.text)) out.push(s); };
+  const now = Date.now(), DAY = 864e5;
+  const lastChatAt = {};   // dispatch id → latest chat about it
+  for (const c of askThreads) {
+    if (!c.focus_dispatch_id) continue;
+    const at = new Date(c.updated_at).getTime();
+    if (!(lastChatAt[c.focus_dispatch_id] >= at)) lastChatAt[c.focus_dispatch_id] = at;
+  }
+  const runs = digestItems.filter(x => x.session?.content)
+    .map(x => ({ c: x.dispatch, at: new Date(x.session.started_at).getTime() }));
+  const fresh = runs.filter(r => now - r.at < 1.5 * DAY);
+  const label = c => dispatchLabel(c, 28);
+  // 1. A new run since you last chatted about that digest.
+  const used = new Set();   // one chip per digest
+  runs.filter(r => lastChatAt[r.c.id] && r.at > lastChatAt[r.c.id])
+    .sort((a, b) => b.at - a.at).slice(0, 2)
+    .forEach(r => { used.add(r.c.id); add({ text: `What changed in ${label(r.c)}?` }); });
+  // 2. Fresh digests, the ones you chat about most first.
+  fresh.filter(r => !used.has(r.c.id))
+    .sort((a, b) => (chatCounts[b.c.id] || 0) - (chatCounts[a.c.id] || 0) || b.at - a.at).slice(0, 2)
+    .forEach(r => add({ text: `What's new in ${label(r.c)}?` }));
+  // 3. Several fresh digests: one question across them.
+  if (fresh.length >= 2) add({ text: 'Anything I need to act on today?' });
+  else if (runs.length >= 2) add({ text: "Recap this week's digests" });
+  // 4. Pick up the latest chat from the past few days.
+  const recent = askThreads.find(c => c.turns && now - new Date(c.updated_at).getTime() < 3 * DAY);
+  if (recent?.title) add({ text: `Continue: ${recent.title.length > 32 ? recent.title.slice(0, 31) + '…' : recent.title}`, open: recent.id });
+  // 5. Starters: research, or a new agent (first when there are few).
+  const starters = [{ text: 'Research the latest on …' }, { text: 'Track … every weekday morning' }];
+  (allAgents.length < 3 ? starters.reverse() : starters).forEach(s => add(s, 4));
+  return out;
 }
 
 // "Or describe it in Ask" under the Config lists: opens a new chat with a draft to finish.
@@ -1870,14 +1860,13 @@ function renderAskMessages() {
   if (send) send.disabled = busy;
   const status = document.getElementById('ask-status');
   if (status) status.textContent = '';
+  box.classList.toggle('empty', !t);
   if (!t) {
-    const sugg = askFocus ? ASK_SUGGEST_FOCUS : ASK_SUGGEST;
-    box.innerHTML = `<div class="ask-intro">
-      <p>${askFocus ? `Ask about the <strong>${esc(askFocus.label)}</strong> digest. Its text is already loaded, and the chat can still open your other digests.` : 'Ask about your digests, research something new, or describe an agent to track it.'}</p>
-      <p class="meta">With <strong>Research</strong> on (the default) it also checks the web. Untick it for digests only.</p>
-      <div class="ask-suggest">${sugg.map(s => `<button class="btn btn-sm" onclick="askFill(${esc(JSON.stringify(s))})">${esc(s)}</button>`).join('')}</div>
-    </div>
-    ${askFocus ? '' : askTodayHTML()}`;
+    // An empty chat is just the suggestion chips, sitting above the composer.
+    const sugg = askFocus ? ASK_SUGGEST_FOCUS.map(text => ({ text })) : askSuggestions();
+    box.innerHTML = `<div class="ask-suggest">${sugg.map(s => s.open
+      ? `<button class="btn btn-sm" onclick="askOpen(${s.open})" title="Open this chat">${esc(s.text)}</button>`
+      : `<button class="btn btn-sm" onclick="askFill(${esc(JSON.stringify(s.fill || s.text))})">${esc(s.text)}</button>`).join('')}</div>`;
     return;
   }
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;

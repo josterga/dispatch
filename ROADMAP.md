@@ -14,7 +14,8 @@ Planned:
 - [x] **New chat is the primary action.** The sidebar button and the topbar/header **New ▾** menus become a single **New chat** (`startChat()`: open Ask, start an empty thread, focus the input).
 - [x] **Manual creation next to its list.** Config → Dispatches gets **+ New dispatch**; Config → Agents gets **+ New agent** beside Import YAML; mobile Config gets **+ New** for the current list. Each list has a hint, "Or describe it in Ask", that opens a chat with a draft prompt.
 - [x] **Open on Ask, and put it first.** Tab order Ask · Digest · Dashboard · Config (mobile: Ask · Digest · Dashboard · Runs · Config). First load opens Ask; after that, the last tab is restored.
-- [x] **Today in a new chat.** The empty chat lists today's digests: color dot, label, the one-line summary, and **Ask** / **Open** buttons. About 12 rows, with "show all". Example prompts include "Research the latest on …" and "Track … every weekday morning".
+- [x] **A quiet new chat.** No intro text, digest list or page title on Ask: the empty chat is just suggestion chips above the composer, built from runs and chats (new runs since you last chatted about a digest, fresh digests, the latest chat to continue), with a "Research the latest on …" / "Track … every weekday morning" starter always included.
+- [x] **Digest cards start collapsed**, so a long list of dispatches is easy to scan.
 - [x] Keep: the run drawer's "schedule this" (opens the dispatch form prefilled from a run).
 
 ## After that
