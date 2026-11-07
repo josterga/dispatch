@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>dispatch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -272,6 +272,21 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .ask-intro { max-width: 640px; color: var(--fg-2); font-size: 13.5px; line-height: 1.55; }
 .ask-intro p { margin: 0 0 10px; }
 .ask-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ask-today { max-width: 760px; margin: 18px 0 6px; }
+.ask-today-hdr { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-3); margin-bottom: 6px; }
+.ask-today-list { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.ask-today-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.ask-today-row:last-child { border-bottom: none; }
+.ask-today-main { min-width: 0; cursor: pointer; text-align: left; border: none; background: none; color: inherit; font: inherit; padding: 0; }
+.ask-today-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 500; color: var(--fg); }
+.ask-today-title .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ask-today-title .meta-mono { flex-shrink: 0; font-size: 10.5px; color: var(--fg-4); font-weight: 400; }
+.ask-today-sum { margin: 3px 0 0 15px; font-size: 12.5px; line-height: 1.45; color: var(--fg-3); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ask-today-acts { display: flex; gap: 4px; }
+.ask-today-more { display: block; width: 100%; padding: 8px 12px; border: none; border-top: 1px solid var(--line); background: transparent; color: var(--fg-3); font: inherit; font-size: 12px; cursor: pointer; }
+.ask-today-more:hover { color: var(--fg); background: var(--hover); }
+.ask-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; border: none; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--link); cursor: pointer; }
+.ask-hint:hover { text-decoration: underline; }
 .ask-turn { max-width: 760px; margin-bottom: 22px; }
 .ask-q { display: inline-block; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; white-space: pre-wrap; margin-bottom: 8px; max-width: 100%; overflow-wrap: anywhere; }
 .ask-steps { font-size: 11.5px; color: var(--fg-3); margin: 0 0 8px; }
@@ -296,6 +311,15 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
   .ask-composer textarea { font-size: 16px; }
   .ask-composer-row { flex-wrap: wrap; }
   .ask-composer .ask-focus-sel { max-width: 100%; flex: 1 1 100%; font-size: 16px; }  /* under 16px, iOS Safari zooms in on focus */
+  .ask-today-row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px 12px; }
+  .ask-today-title { font-size: 14px; }
+  .ask-today-sum { font-size: 13.5px; -webkit-line-clamp: 3; }
+  .ask-today-acts { justify-content: flex-end; }
+  .ask-today-acts .btn { min-height: 36px; min-width: 64px; justify-content: center; }
+  .ask-today-more { padding: 12px; font-size: 13px; }
+  /* Keyboard open: hide the tab bar so the composer sits on the keyboard */
+  body.kb-open #mobile-tabbar { display: none; }
+  body.kb-open .ask-composer { padding-bottom: 10px; }
 }
 .sb-filter { padding: 8px 14px 10px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
 .sb-filter select, .mob-filter select { width: 100%; padding: 5px 9px; font-size: 12.5px; }
@@ -587,6 +611,10 @@ details.log-section summary::-webkit-details-marker { display: none; }
   justify-content: space-between;
   flex-shrink: 0;
 }
+.mob-new-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.mob-new-row .btn { min-height: 36px; }
+.mob-new-row .ask-hint { font-size: 13.5px; min-height: 36px; }
+.mob-new-chat { width: 40px; height: 40px; padding: 0; justify-content: center; }
 .mob-brand { font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); letter-spacing: 0.06em; text-transform: uppercase; }
 .mob-brand .accent { color: var(--accent); }
 .mob-title { margin: 2px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
@@ -634,7 +662,8 @@ details.log-section summary::-webkit-details-marker { display: none; }
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
-  #app { position: fixed; inset: 0; flex-direction: column; }
+  /* --vvh tracks visualViewport so the layout shrinks above the iOS keyboard (dvh doesn't) */
+  #app { position: fixed; inset: 0; bottom: auto; height: var(--vvh, 100dvh); flex-direction: column; }
   #sidebar { display: none; }
   #topbar { display: none; }
   #mobile-header { display: flex; }
@@ -821,9 +850,9 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
     <div class="sb-filter" id="filter-strip"></div>
     <div id="sb-list"></div>
     <div class="sb-footer">
-      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="openAgentSheet(null)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        New dispatch
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="startChat('', { focus: true })">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        New chat
       </button>
     </div>
   </aside>
@@ -834,22 +863,14 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
     <div id="mobile-header">
       <div>
         <div class="mob-brand">dispatch</div>
-        <h1 class="mob-title" id="mob-title">Digest<span class="cnt" id="mob-count"></span></h1>
+        <h1 class="mob-title" id="mob-title">Ask<span class="cnt" id="mob-count"></span></h1>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
         <button class="run-pill" id="run-pill-m" hidden onclick="openRunPill()"></button>
         <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn-mobile" title="Toggle theme"></button>
-        <div class="new-dropdown" id="new-dd-mobile">
-          <button class="btn btn-sm" onclick="toggleNewMenu('new-dd-mobile',event)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            New
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:2px"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="new-dropdown-menu">
-            <button class="new-dropdown-item" onclick="openAgentSheet(null);closeNewMenus()">New dispatch</button>
-            <button class="new-dropdown-item" onclick="openAgentConfigSheet(null);closeNewMenus()">New agent</button>
-          </div>
-        </div>
+        <button class="btn btn-sm mob-new-chat" onclick="startChat('', { focus: true })" title="New chat" aria-label="New chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M17.5 3.5l3 3L12 15H9v-3z"/></svg>
+        </button>
       </div>
     </div>
 
@@ -861,7 +882,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="14 10 16 12 14 14"/></svg>
           </button>
           <div>
-          <h1 class="topbar-title" id="topbar-title">Digest</h1>
+          <h1 class="topbar-title" id="topbar-title">Ask</h1>
           <div class="topbar-meta" id="topbar-meta"></div>
           </div>
         </div>
@@ -870,24 +891,17 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
           <button class="btn btn-ghost btn-sm" onclick="refreshAll()" title="Refresh">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 20 11 15 11"/><path d="M20 11A8 8 0 1 0 18 16.5"/></svg>
           </button>
-          <div class="new-dropdown" id="new-dd-desktop">
-            <button class="btn btn-sm" onclick="toggleNewMenu('new-dd-desktop',event)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:2px"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="new-dropdown-menu">
-              <button class="new-dropdown-item" onclick="openAgentSheet(null);closeNewMenus()">New dispatch</button>
-              <button class="new-dropdown-item" onclick="openAgentConfigSheet(null);closeNewMenus()">New agent</button>
-            </div>
-          </div>
+          <button class="btn btn-sm" onclick="startChat('', { focus: true })">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+            New chat
+          </button>
           <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn-top" title="Toggle theme"></button>
         </div>
       </div>
       <div class="tabs">
-        <button class="tab active" id="tab-digest" onclick="setTab('digest')">Digest<span class="tc" id="tc-digest"></span></button>
+        <button class="tab active" id="tab-ask" onclick="setTab('ask')">Ask</button>
+        <button class="tab" id="tab-digest" onclick="setTab('digest')">Digest<span class="tc" id="tc-digest"></span></button>
         <button class="tab" id="tab-dashboard" onclick="setTab('dashboard')">Dashboard</button>
-        <button class="tab" id="tab-ask" onclick="setTab('ask')">Ask</button>
         <div class="new-dropdown config-dd" id="config-dd">
           <button class="tab" id="tab-config" onclick="toggleNewMenu('config-dd',event)" aria-haspopup="menu">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="8" cy="18" r="2" fill="var(--bg)"/></svg><span id="tab-config-lbl">Config</span>
@@ -910,17 +924,17 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
 
     <!-- Mobile tab bar -->
     <nav id="mobile-tabbar">
-      <button class="mob-tab-btn active" id="mtab-digest" onclick="setMobileTab('digest')">
+      <button class="mob-tab-btn active" id="mtab-ask" onclick="setMobileTab('ask')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        <span>Ask</span>
+      </button>
+      <button class="mob-tab-btn" id="mtab-digest" onclick="setMobileTab('digest')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-9h12l3 9"/><path d="M3 13v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6h-6l-2 2h-4l-2-2H3z"/></svg>
         <span>Digest</span>
       </button>
       <button class="mob-tab-btn" id="mtab-dashboard" onclick="setMobileTab('dashboard')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="19" y1="20" x2="19" y2="15"/></svg>
         <span>Dashboard</span>
-      </button>
-      <button class="mob-tab-btn" id="mtab-ask" onclick="setMobileTab('ask')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
-        <span>Ask</span>
       </button>
       <button class="mob-tab-btn" id="mtab-runs" onclick="setMobileTab('runs')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 13 16 15"/></svg>
@@ -1050,8 +1064,8 @@ window.fetch = async (...args) => {
 
 // ── State ──
 let sidebarMode = 'runs'; // the sidebar lists runs only
-let dispatchTab = 'digest';      // digest | dashboard | dispatches | agents (the last two under Config)
-let mobileTab = 'digest';    // digest | dashboard | runs | config
+let dispatchTab = 'ask';      // ask | digest | dashboard | dispatches | agents (the last two under Config)
+let mobileTab = 'ask';    // ask | digest | dashboard | runs | config
 let dispatchesView = 'active';   // active | archived, on the Dispatches page (desktop and mobile)
 let mobileConfigView = 'dispatches';  // dispatches | agents
 let activeFilter = 'all';
@@ -1471,6 +1485,7 @@ function setMobileTab(tab) {
     runs: allSessions.length
   };
   document.getElementById('mob-count').textContent = counts[tab] || '';
+  try { localStorage.setItem('dispatch-mtab', tab); } catch {}
   renderMobileContent();
 }
 
@@ -1613,7 +1628,8 @@ let askFocus = null;        // new chat only: { session_id, dispatch_id, label }
 let askDispatchFilter = null;
 let askResearch = true;   // web on by default; untick for a digests-only message
 let askDraft = '';
-let askMobileView = 'list'; // list | thread (mobile only)
+let askMobileView = 'thread'; // list | thread (mobile only); opens on the new chat with Today
+let askTodayAll = false;      // Today list in a new chat: first 12 rows, or all
 let askPollTimer = null;
 let chatCounts = {};
 
@@ -1652,10 +1668,33 @@ function askShowDispatchChats(dispatchId) {
   showAsk();
 }
 
-function askNew() {
-  askThreadId = null; askThread = null; askFocus = null; askDraft = '';
+function askNew() { startChat('', { focus: true }); }
+
+// The main "New chat" action: open Ask on an empty thread (Today + prompts), optionally with a draft.
+// Focus only on a tap/click: renderAsk() draws the composer synchronously, so focus stays inside the
+// user gesture and iOS raises the keyboard. Never focus on first load (keyboard over the Today list).
+function startChat(draft = '', { focus = false } = {}) {
+  const hadFilter = askDispatchFilter !== null;
+  clearTimeout(askPollTimer);
+  askThreadId = null; askThread = null; askFocus = null; askDispatchFilter = null;
+  askDraft = draft; askTodayAll = false;
   askMobileView = 'thread';
-  renderAsk();
+  closeNewMenus();
+  if (hadFilter) askThreads = [];   // the list was filtered to one dispatch; reload it unfiltered
+  showAsk();
+  if (focus) askFill(draft);
+}
+
+// Put text in the composer and focus it; a "…" placeholder is selected so typing replaces it.
+function askFill(text) {
+  const input = document.getElementById('ask-input');
+  if (!input) return;
+  askDraft = text;
+  input.value = text;
+  input.focus();
+  const i = text.indexOf('…');
+  if (i >= 0) input.setSelectionRange(i, i + 1);
+  else input.setSelectionRange(text.length, text.length);
 }
 
 async function askOpen(id) {
@@ -1694,9 +1733,10 @@ async function renderAsk() {
   if (!el.querySelector('.ask')) el.innerHTML = `<div class="ask"><aside class="ask-list" id="ask-list"></aside><section class="ask-thread" id="ask-thread"></section></div>`;
   const ask = el.querySelector('.ask');
   ask.dataset.view = askMobileView;
-  if (!askThreads.length) await loadChats();
-  renderAskList();
+  // Draw the thread before any await, so a caller (startChat) can focus the composer in the same tap.
   renderAskThread();
+  renderAskList();
+  if (!askThreads.length) { await loadChats(); renderAskList(); }
 }
 
 function renderAskList() {
@@ -1716,7 +1756,48 @@ function renderAskList() {
 }
 
 const ASK_SUGGEST_FOCUS = ["What's new here since the last run?", 'Which of these matter for me?', 'Show the sources for the top item'];
-const ASK_SUGGEST = ['Anything I need to act on today?', 'What changed in World since yesterday?', 'Summarize my security digests'];
+const ASK_SUGGEST = ['Anything I need to act on today?', 'Research the latest on …', 'Track … every weekday morning'];
+const ASK_TODAY_ROWS = 12;
+
+// Today's digests for an empty chat; falls back to the latest runs when nothing ran today.
+function askTodayHTML() {
+  const items = digestItems.filter(x => x.session?.content)
+    .sort((a, b) => new Date(b.session.started_at) - new Date(a.session.started_at));
+  if (!items.length) return '';
+  const today = new Date().toDateString();
+  const todays = items.filter(x => new Date(x.session.started_at).toDateString() === today);
+  const list = todays.length ? todays : items;
+  const shown = askTodayAll ? list : list.slice(0, ASK_TODAY_ROWS);
+  const rows = shown.map(({ dispatch: c, session: s }) => {
+    const { summary } = splitSummary(s.content);
+    const agentLabel = allAgents.find(a => a.name === c.agent)?.label || c.agent;
+    return `<div class="ask-today-row">
+      <button class="ask-today-main" onclick="openRunDrawer(${s.id})" title="Open this digest">
+        <div class="ask-today-title"><span class="digest-dot" style="background:${catColors(c.agent).fg}" title="${esc(agentLabel)}"></span><span class="lbl">${esc(dispatchLabel(c, 40))}</span><span class="meta-mono">${esc(fmtRelTime(s.started_at))}</span></div>
+        ${summary ? `<div class="ask-today-sum">${esc(summary)}</div>` : ''}
+      </button>
+      <div class="ask-today-acts">
+        <button class="btn btn-sm" onclick="askAbout(${s.id}, ${c.id})" title="Ask about this digest">Ask</button>
+        <button class="btn btn-ghost btn-sm" onclick="openRunDrawer(${s.id})" title="Open this digest">Open</button>
+      </div>
+    </div>`;
+  }).join('');
+  const more = list.length > ASK_TODAY_ROWS
+    ? `<button class="ask-today-more" onclick="askTodayAll=!askTodayAll;renderAskMessages()">${askTodayAll ? 'Show fewer' : `Show all (${list.length})`}</button>` : '';
+  return `<section class="ask-today">
+    <div class="ask-today-hdr">${todays.length ? `Today · ${todays.length}` : 'Latest'}</div>
+    <div class="ask-today-list">${rows}${more}</div>
+  </section>`;
+}
+
+// "Or describe it in Ask" under the Config lists: opens a new chat with a draft to finish.
+const ASK_HINT_DRAFTS = {
+  dispatches: 'Schedule a dispatch that … every weekday at 8am',
+  agents: 'Draft an agent that tracks …',
+};
+function askHintHTML(kind) {
+  return `<button class="ask-hint" onclick="startChat(ASK_HINT_DRAFTS['${kind}'], { focus: true })">Or describe it in Ask →</button>`;
+}
 
 function renderAskThread() {
   const box = document.getElementById('ask-thread');
@@ -1792,10 +1873,11 @@ function renderAskMessages() {
   if (!t) {
     const sugg = askFocus ? ASK_SUGGEST_FOCUS : ASK_SUGGEST;
     box.innerHTML = `<div class="ask-intro">
-      <p>${askFocus ? `Ask about the <strong>${esc(askFocus.label)}</strong> digest. Its text is already loaded, and the chat can still open your other digests.` : 'Ask about your digests. The chat opens the ones it needs: the catalog first, then individual digests, sections, and the sources a run read.'}</p>
-      <p class="meta">With <strong>Research</strong> on (the default) it also checks the web when your digests don't cover the question or it's about current status. Untick it for digests only.</p>
-      <div class="ask-suggest">${sugg.map(s => `<button class="btn btn-sm" onclick="askDraft=${esc(JSON.stringify(s))};document.getElementById('ask-input').value=askDraft;document.getElementById('ask-input').focus()">${esc(s)}</button>`).join('')}</div>
-    </div>`;
+      <p>${askFocus ? `Ask about the <strong>${esc(askFocus.label)}</strong> digest. Its text is already loaded, and the chat can still open your other digests.` : 'Ask about your digests, research something new, or describe an agent to track it.'}</p>
+      <p class="meta">With <strong>Research</strong> on (the default) it also checks the web. Untick it for digests only.</p>
+      <div class="ask-suggest">${sugg.map(s => `<button class="btn btn-sm" onclick="askFill(${esc(JSON.stringify(s))})">${esc(s)}</button>`).join('')}</div>
+    </div>
+    ${askFocus ? '' : askTodayHTML()}`;
     return;
   }
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -1934,6 +2016,10 @@ function renderMobileConfig() {
       <button class="seg-btn${v === 'agents' ? ' active' : ''}" onclick="setMobileConfigView('agents')">Agents · ${allAgents.length}</button>
     </div>
     <button class="btn btn-sm" onclick="openSettingsSheet()">Settings</button>
+  </div>
+  <div class="mob-new-row">
+    <button class="btn btn-primary btn-sm" onclick="${v === 'agents' ? 'openAgentConfigSheet(null)' : 'openAgentSheet(null)'}">+ New ${v === 'agents' ? 'agent' : 'dispatch'}</button>
+    ${askHintHTML(v)}
   </div>`;
 
   if (v === 'agents') {
@@ -2876,10 +2962,14 @@ function filterActiveTag(t) {
 
 let activeRowsData = [];
 let activeKind = 'active';
+// Manual creation sits next to its list; chat is offered alongside.
+function newDispatchBarHTML() {
+  return `${askHintHTML('dispatches')}<button class="btn btn-primary btn-sm" onclick="openAgentSheet(null)">+ New dispatch</button>`;
+}
 function renderDispatchesTable(dispatches, kind) {
   const el = document.getElementById('content');
   if (!dispatches.length) {
-    el.innerHTML = `<div style="padding:16px 24px 80px"><div class="tbl-bar">${dispatchesSegHTML()}</div>
+    el.innerHTML = `<div style="padding:16px 24px 80px"><div class="tbl-bar">${dispatchesSegHTML()}<span style="margin-left:auto"></span>${newDispatchBarHTML()}</div>
       <div class="empty-state">${kind === 'active' ? 'No active dispatches.' : 'No archived dispatches.'}</div></div>`;
     return;
   }
@@ -2893,7 +2983,7 @@ function renderDispatchesTable(dispatches, kind) {
   const th = (key, label, cls) => `<th class="sort${cls ? ' ' + cls : ''}" onclick="sortActive('${key}')" aria-sort="${activeSort.key === key ? (activeSort.dir > 0 ? 'ascending' : 'descending') : 'none'}">${label}<span class="arr">${activeSort.key === key ? (activeSort.dir > 0 ? '▲' : '▼') : ''}</span></th>`;
   el.innerHTML = `<div style="padding:16px 24px 80px">
     <div class="tbl-bar">${dispatchesSegHTML()}<input class="input" placeholder="Filter by name, agent, prompt or tag" value="${esc(activeQuery)}" oninput="filterActive(this.value)" aria-label="Filter dispatches"><span class="meta" id="tbl-count"></span>
-      <span class="meta" style="margin-left:auto">Success and average over 30 days</span></div>
+      <span class="meta" style="margin-left:auto">Success and average over 30 days</span>${newDispatchBarHTML()}</div>
     ${(() => { const tags = [...new Set(dispatches.flatMap(dispatchTags))].sort(); if (activeTag && !tags.includes(activeTag)) activeTag = null;
       return tags.length ? `<div class="tag-row" style="margin-bottom:10px">${tags.map(t => `<button class="tag-chip${t === activeTag ? ' active' : ''}" onclick="filterActiveTag('${esc(t).replace(/'/g, "\\'")}')">${esc(t)}</button>`).join('')}</div>` : ''; })()}
     <div style="background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto">
@@ -3429,7 +3519,11 @@ function renderAgentLibrary() {
   const calendarIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 13 16 15"/></svg>`;
 
   if (!allAgents.length) {
-    el.innerHTML = `<div style="padding:60px 24px;text-align:center"><div style="font-size:13px;color:var(--fg-3)">No agents yet — use <strong>New agent</strong> in the toolbar to create one.</div></div>`;
+    el.innerHTML = `<div style="padding:60px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="font-size:13px;color:var(--fg-3)">No agents yet.</div>
+      <button class="btn btn-primary btn-sm" onclick="openAgentConfigSheet(null)">+ New agent</button>
+      ${askHintHTML('agents')}
+    </div>`;
     return;
   }
 
@@ -3461,11 +3555,13 @@ function renderAgentLibrary() {
   el.innerHTML = `<div style="padding:16px 24px 80px">
     <div style="margin-bottom:14px;display:flex;align-items:center;gap:8px">
       <span style="font-size:13px;color:var(--fg-3)">${allAgents.length} agents</span>
-      <label class="btn btn-ghost btn-sm" title="Import YAML" style="cursor:pointer;margin-left:auto">
+      <span style="margin-left:auto">${askHintHTML('agents')}</span>
+      <label class="btn btn-ghost btn-sm" title="Import YAML" style="cursor:pointer">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         Import YAML
         <input type="file" accept=".yaml,.yml" style="display:none" onchange="importAgentYAML(this)">
       </label>
+      <button class="btn btn-primary btn-sm" onclick="openAgentConfigSheet(null)">+ New agent</button>
     </div>
     <div style="background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden">
       <table class="agents-table">
@@ -3923,6 +4019,29 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('run-drawer').classList.contains('open')) closeRunDrawer();
 });
 
+// ── Mobile keyboard ──
+// While a field in the main view has focus, hide the tab bar (body.kb-open) so the composer sits on the
+// keyboard. --vvh follows visualViewport because iOS Safari doesn't shrink dvh when the keyboard opens.
+function initMobileKeyboard() {
+  const isField = el => el && el.matches?.('input:not([type=checkbox]):not([type=file]), textarea, select') && el.closest('#main');
+  document.addEventListener('focusin', e => {
+    if (isMobile() && isField(e.target)) document.body.classList.add('kb-open');
+  });
+  document.addEventListener('focusout', () => {
+    // Moving focus between fields fires focusout then focusin; check after it settles.
+    setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb-open'); }, 0);
+  });
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const sync = () => {
+    if (!isMobile()) { document.documentElement.style.removeProperty('--vvh'); return; }
+    document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    if (window.scrollY) window.scrollTo(0, 0);   // iOS scrolls the page to reveal the field; the layout already fits
+  };
+  vv.addEventListener('resize', sync);
+  sync();
+}
+
 // ── Init ──
 (function init() {
   const saved = localStorage.getItem('dispatch-theme');
@@ -3936,11 +4055,18 @@ document.addEventListener('keydown', e => {
     const v = localStorage.getItem('dispatch-dispatches-view');
     if (v === 'active' || v === 'archived') dispatchesView = v;
   } catch {}
+  initMobileKeyboard();
+  // First visit opens Ask; after that, the last tab (desktop and mobile keep separate tab sets).
   refreshAll().then(() => {
-    if (window.innerWidth <= 640) { setMobileTab('digest'); return; }
-    let tab = 'digest';
-    try { tab = localStorage.getItem('dispatch-tab') || 'digest'; } catch {}
-    setTab(TAB_TITLES[tab] ? tab : 'digest');
+    if (isMobile()) {
+      let m = 'ask';
+      try { m = localStorage.getItem('dispatch-mtab') || 'ask'; } catch {}
+      setMobileTab(document.getElementById('mtab-' + m) ? m : 'ask');
+      return;
+    }
+    let tab = 'ask';
+    try { tab = localStorage.getItem('dispatch-tab') || 'ask'; } catch {}
+    setTab(TAB_TITLES[tab] ? tab : 'ask');
   });
 
   refreshTimer = setInterval(() => { loadSessions(); loadDispatches(); loadDigest(); }, 30000);
