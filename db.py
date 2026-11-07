@@ -567,23 +567,113 @@ def get_phase_payloads(session_id: int, phases: tuple[str, ...]) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def search_outputs(query: str, days: int = 14, limit: int = 12) -> list[dict]:
-    """Done dispatch runs in the last `days` whose output contains every word of `query` (case-insensitive)."""
+# ── Digest search (the chat's search_digests): item lines, ranked by how many query words they match ──
+
+_SEARCH_STOPWORDS = frozenset("""
+a an and any are as at be been but by can could did do does for from had has have how i if in into is it its
+me my no not of on or our out so than that the their them then there these this those to us was we were what
+when where which who why will with you your about anything something mention mentioned mentions news digest digests
+""".split())
+# Endings a word may carry past its stem: breach → breaches, leak → leaked, hack → hackers, employe → employees.
+_SEARCH_SUFFIXES = ("", "s", "es", "e", "d", "ed", "ing", "er", "ers", "ion", "ions", "ure", "y", "ies", "ied", "al", "ly")
+_SEARCH_SUFFIX_SET = frozenset(_SEARCH_SUFFIXES)
+_SEARCH_STRIP = sorted((s for s in _SEARCH_SUFFIXES if s), key=len, reverse=True)
+# Small synonym hints (stems): a query word in a group also matches the group's other words, ranked below exact matches.
+_SEARCH_SYNONYMS = (
+    ("breach", "leak", "hack", "compromis", "expos", "stolen"),
+    ("vulnerabilit", "vulnerabl", "flaw", "exploit"),
+    ("outage", "disrupt"),
+    ("acquir", "acquisit", "merger", "buyout"),
+    ("lawsuit", "sue", "litigat"),
+    ("layoff", "redundanc"),
+)
+_SEARCH_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+def _search_stem(word: str) -> str:
+    for suf in _SEARCH_STRIP:
+        if word.endswith(suf) and len(word) - len(suf) >= 4:
+            return word[: -len(suf)]
+    return word
+
+
+def _search_match(token: str, stem: str) -> bool:
+    return token.startswith(stem) and token[len(stem):] in _SEARCH_SUFFIX_SET
+
+
+def search_terms(query: str) -> list[dict]:
+    """Query words worth searching for: stopwords dropped, each with its stem and synonym stems."""
+    terms, seen = [], set()
+    for w in _SEARCH_TOKEN.findall(query.lower()):
+        if w in _SEARCH_STOPWORDS or len(w) < 2:
+            continue
+        stem = _search_stem(w)
+        if stem in seen:
+            continue
+        seen.add(stem)
+        syn = {s for group in _SEARCH_SYNONYMS if any(_search_match(w, g) or _search_match(stem, g) for g in group)
+               for s in group} - {stem}
+        terms.append({"word": w, "stem": stem, "synonyms": sorted(syn)})
+    return terms[:8]
+
+
+def search_outputs(query: str, days: int = 14, limit: int = 15) -> list[dict]:
+    """Item lines (bullets, headings, text lines) of done dispatch digests from the last `days` that match any query word.
+
+    A word matches its stem plus common endings (breach → breaches) and, below that, a few synonyms (breach → leak).
+    Ranked by number of query words matched, then exact over synonym matches, then newest; a line repeated across
+    sections or runs is kept once (its newest copy). Returns [{run_id, dispatch_id, agent, started_at, section, line,
+    matched, synonym_only}], plus nothing when no word is searchable.
+    """
     from datetime import timedelta
-    words = [w for w in re.split(r"\s+", query.strip().lower()) if w][:6]
-    if not words:
+    terms = search_terms(query)
+    if not terms:
         return []
+    stems = sorted({t["stem"] for t in terms} | {s for t in terms for s in t["synonyms"]})
     conn = _get_conn()
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    likes = " AND ".join("LOWER(m.content) LIKE ?" for _ in words)
+    likes = " OR ".join("LOWER(m.content) LIKE ?" for _ in stems)
     rows = conn.execute(
         f"""SELECT s.id, s.dispatch_id, s.agent, s.started_at, m.content FROM sessions s
             JOIN messages m ON m.id = (SELECT id FROM messages WHERE session_id = s.id AND role = 'assistant' ORDER BY id DESC LIMIT 1)
-            WHERE s.dispatch_id IS NOT NULL AND s.started_at >= ? AND {_DONE_RUN} AND {likes}
-            ORDER BY s.started_at DESC LIMIT ?""",
-        (since, *[f"%{w}%" for w in words], limit),
+            WHERE s.dispatch_id IS NOT NULL AND s.started_at >= ? AND {_DONE_RUN} AND ({likes})
+            ORDER BY s.started_at DESC""",
+        (since, *[f"%{s}%" for s in stems]),
     ).fetchall()
-    return [dict(r) for r in rows]
+
+    hits: dict[str, dict] = {}
+    for r in rows:
+        section = ""
+        for raw in r["content"].splitlines():
+            line = raw.strip()
+            if not line or set(line) <= set("-*_#= "):
+                continue
+            if line.startswith("#"):
+                section = line.lstrip("#").strip()
+            tokens = _SEARCH_TOKEN.findall(line.lower())
+            exact, near = [], []
+            for t in terms:
+                if any(_search_match(tok, t["stem"]) for tok in tokens):
+                    exact.append(t["word"])
+                elif t["synonyms"] and any(_search_match(tok, s) for tok in tokens for s in t["synonyms"]):
+                    near.append(t["word"])
+            if not exact and not near:
+                continue
+            key = " ".join(tokens)
+            if key in hits:   # rows are newest first: keep the newest copy of a repeated line
+                continue
+            hits[key] = {"run_id": r["id"], "dispatch_id": r["dispatch_id"], "agent": r["agent"],
+                         "started_at": r["started_at"], "section": section, "line": line,
+                         "matched": exact + near, "synonym_only": near}
+    # Same number of words matched: rarer words weigh more ("dhs" over "data"), then exact over synonym, then newest.
+    df: dict[str, int] = {}
+    for h in hits.values():
+        for w in h["matched"]:
+            df[w] = df.get(w, 0) + 1
+    def rank(h: dict) -> tuple:
+        return (len(h["matched"]), round(sum(1 / df[w] for w in h["matched"]), 6),
+                len(h["matched"]) - len(h["synonym_only"]), h["started_at"])
+    return sorted(hits.values(), key=rank, reverse=True)[:limit]
 
 
 # ── Digest chat threads: sessions with source 'chat'; turns in messages, tool steps in tool_calls ──
@@ -626,7 +716,8 @@ def chat_counts_by_dispatch() -> dict[int, int]:
     return {r["dispatch_id"]: r["n"] for r in rows}
 
 
-def get_chat(chat_id: int) -> Optional[dict]:
+def get_chat(chat_id: int, with_results: bool = False) -> Optional[dict]:
+    """A thread with its messages and tool steps; with_results adds each step's raw result (JSON text)."""
     conn = _get_conn()
     s = conn.execute(
         """SELECT s.id, s.title, s.started_at, s.focus_session_id, f.dispatch_id AS focus_dispatch_id
@@ -636,7 +727,8 @@ def get_chat(chat_id: int) -> Optional[dict]:
     if not s:
         return None
     msgs = conn.execute("SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id", (chat_id,)).fetchall()
-    steps = conn.execute("SELECT id, tool_name, args, duration_ms, created_at FROM tool_calls WHERE session_id = ? ORDER BY id", (chat_id,)).fetchall()
+    cols = "id, tool_name, args, duration_ms, created_at" + (", result" if with_results else "")
+    steps = conn.execute(f"SELECT {cols} FROM tool_calls WHERE session_id = ? ORDER BY id", (chat_id,)).fetchall()
     return {**dict(s), "messages": [dict(m) for m in msgs],
             "steps": [{**dict(t), "args": json.loads(t["args"] or "{}")} for t in steps]}
 

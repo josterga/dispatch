@@ -4,7 +4,7 @@
   Layer 1  read_digest: one run's digest, latest or up to 5 back       db.recent_outputs()
   Layer 1b read_section: one named section from every latest digest  (cross-digest questions)
   Layer 2  run_sources: what that run read                             digests.run_sources()
-  lateral  search_digests: keyword search over two weeks of digests    db.search_outputs()
+  lateral  search_digests: ranked word search over two weeks of digest lines    db.search_outputs()
   Layer 3  web_search / web_fetch, only for turns with Research on     tools.dispatch_tool()
            research_run: a full research pipeline run, fresh (no digest context), Research on only
   propose_agent: drafts an agent (+ optional schedule) for the user to confirm in the UI; never writes one itself
@@ -34,6 +34,10 @@ MAX_SOURCES = 40
 SECTION_MAX_CHARS = 1500    # one section in read_section
 TURN_READ_BUDGET = 40000    # tool-output chars per answer; past it read_digest returns an outline (keeps the 32k context safe)
 RESEARCH_MAX_CHARS = 6000   # one research_run result
+SEARCH_MAX_HITS = 15        # search_digests lines returned
+SEARCH_LINE_CHARS = 400     # one search_digests line (its source URL kept whole)
+HISTORY_LINKS = 10          # links carried per earlier turn (title + URL from its tool results)
+HISTORY_LINKS_CHARS = 1500  # cap on that note per turn (6 turns ≈ 9k chars, well inside the 32k context)
 RESEARCH_OUTPUT = """Markdown, under 500 words. Only use the research provided; never invent facts, names, numbers, dates or URLs.
 
 ## Answer
@@ -61,9 +65,11 @@ DIGEST_TOOLS = [
         {"heading": {"type": "string", "description": "Section heading, or part of it"}}, ["heading"]),
     _fn("run_sources", "List the sources (titles, URLs, snippets) a run read before writing its digest.",
         {"run_id": {"type": "integer", "description": "From the catalog or read_digest"}}, ["run_id"]),
-    _fn("search_digests", "Keyword search across all digests from the last 14 days (every word must appear). "
-        "Returns dispatch, run, section heading and the matching line.",
-        {"query": {"type": "string", "description": "1-4 distinctive words"},
+    _fn("search_digests", "Search digest item lines from the last 14 days. A line matches any of the words (plurals and "
+        "other endings count, and a few synonyms like leak for breach); results are ranked by how many words matched, "
+        "then newest, up to 15 lines with dispatch, run, date, section and the line itself. Partial matches are "
+        "included, so check each hit is about the question. With no hits, retry once with other wording.",
+        {"query": {"type": "string", "description": "1-4 distinctive words: names, places, topics"},
          "days": {"type": "integer", "description": "How far back, default 14"}}, ["query"]),
 ]
 RESEARCH_TOOL = _fn(
@@ -168,21 +174,40 @@ def run_sources(run_id) -> dict:
 
 
 def search_digests(query, days=14) -> dict:
+    """Digest item lines matching any query word (stems + a few synonyms), ranked by words matched, then newest."""
     query = str(query or "").strip()
-    rows = db.search_outputs(query, days=max(1, min(60, _int(days, 14))), limit=10)
-    labels, words = _labels(), [w for w in query.lower().split() if w]
+    terms = db.search_terms(query)
+    if not terms:
+        return {"query": query, "hits": [], "note": "Nothing to search for: give 1-4 distinctive words (names, topics)."}
+    rows = db.search_outputs(query, days=max(1, min(60, _int(days, 14))), limit=SEARCH_MAX_HITS)
+    labels = _labels()
     hits = []
     for r in rows:
-        heading, line = "", ""
-        for l in r["content"].splitlines():
-            if re.match(r"#{1,3}\s", l):
-                heading = l.lstrip("#").strip()
-            elif any(w in l.lower() for w in words):
-                line = l.strip()
-                break
-        hits.append({"dispatch_id": r["dispatch_id"], "dispatch": labels.get(r["dispatch_id"]), "run_id": r["id"],
-                     "when": digests._local(r["started_at"]), "section": heading, "line": line[:300]})
-    return {"query": query, "hits": hits} if hits else {"query": query, "hits": [], "note": "No digest mentions all of these words."}
+        hit = {"dispatch_id": r["dispatch_id"], "dispatch": labels.get(r["dispatch_id"]), "run_id": r["run_id"],
+               "when": digests._local(r["started_at"]), "section": r["section"], "line": _clip_line(r["line"]),
+               "matched": r["matched"]}
+        if r["synonym_only"]:
+            hit["matched_by_synonym"] = r["synonym_only"]
+        hits.append(hit)
+    words = [t["word"] for t in terms]
+    out = {"query": query, "searched_words": words, "hits": hits}
+    if not hits:
+        out["note"] = ("No digest line matches these words or their variants. Retry with synonyms or other wording "
+                       "(e.g. leak/hack for breach, the company or agency name) before saying it's not in the digests.")
+    elif len(words) > 1 and max(len(h["matched"]) for h in hits) < len(words):
+        out["note"] = "No line has every word: these are partial matches, best first. Check they are about the same thing."
+    return out
+
+
+def _clip_line(line: str, width: int = SEARCH_LINE_CHARS) -> str:
+    """Clip a digest line but keep its source URL whole."""
+    if len(line) <= width:
+        return line
+    m = re.search(r"\(?sources?:?\s*(?:https?://\S+\s*)+\)?[.,]?\s*$", line)
+    if not m:
+        return line[:width] + "…"
+    head = line[:m.start()].rstrip()
+    return head[: max(80, width - len(m.group(0)))] + "… " + m.group(0)
 
 
 def research_run(client, question, freshness=None, cancel_event=None) -> dict:
@@ -317,8 +342,81 @@ def _note_web(used: dict, name: str, args: dict, result: dict) -> None:
         used["urls"].add(args["url"])
 
 
+_URL = re.compile(r"https?://[^\s<>\"'\)\]]+")
+_MD_LINK = re.compile(r"\[([^\]]{2,120})\]\((https?://[^)\s]+)\)")
+
+
+def _clean_url(u: str) -> str:
+    return u.rstrip(".,;:!?")
+
+
+def _text_links(text: str) -> list[tuple[str, str]]:
+    """(title, url) from digest/brief text: markdown links keep their text; a bare URL takes its line's text as title."""
+    out = []
+    for line in (text or "").splitlines():
+        for t, u in _MD_LINK.findall(line):
+            out.append((t.strip(), _clean_url(u)))
+        bare = [_clean_url(u) for u in _URL.findall(_MD_LINK.sub("", line))]
+        if bare:
+            title = _MD_LINK.sub(r"\1", _URL.sub("", line))
+            title = re.sub(r"\(?\s*sources?:?\s*\)?|[*_#>`]|^\s*[-\d.]+\s+", " ", title)
+            title = re.sub(r"\s+([.,;:)])", r"\1", re.sub(r"\s+", " ", title)).strip(" ,;:()-.")
+            out += [(title[:80], u) for u in bare]
+    return out
+
+
+def _step_links(step: dict) -> list[tuple[str, str]]:
+    """Links a tool result put in front of the model: web/research results and digest hits."""
+    try:
+        r = json.loads(step.get("result") or "{}")
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(r, dict):
+        return []
+    name = step["tool_name"]
+    if name == "web_search":
+        return [((x.get("title") or "")[:80], _clean_url(x["url"])) for x in r.get("results", [])
+                if isinstance(x, dict) and x.get("url")]
+    if name == "web_fetch":
+        url = (step.get("args") or {}).get("url")
+        return [((r.get("title") or "")[:80], url)] if url and "error" not in r else []
+    if name == "research_run":
+        return _text_links(r.get("brief", ""))
+    if name == "search_digests":
+        return [l for h in r.get("hits", []) if isinstance(h, dict) for l in _text_links(h.get("line", ""))]
+    if name == "read_digest":
+        return _text_links(r.get("digest", ""))
+    if name == "run_sources":
+        return [((x.get("title") or "")[:80], x["url"]) for x in r.get("sources", []) if isinstance(x, dict) and x.get("url")]
+    return []
+
+
+def _links_note(steps: list[dict], answer: str) -> str:
+    """The URLs an earlier turn worked from, so a follow-up ("links to these?") can still cite them.
+    Search and research results first, whole digests last; URLs already in the answer are skipped; capped."""
+    order = {"web_search": 0, "research_run": 0, "web_fetch": 1, "search_digests": 1, "run_sources": 2, "read_digest": 3}
+    said = set(re.findall(r"[a-z0-9]{4,}", answer.lower()))
+    # Links whose titles the answer talks about first (Marmot PreCip over "Man - Wikipedia"), then tool order.
+    links = [(order.get(st["tool_name"], 9), i, t, u) for i, st in enumerate(steps) for t, u in _step_links(st)]
+    links.sort(key=lambda x: (-len(set(re.findall(r"[a-z0-9]{4,}", x[2].lower())) & said), x[0], x[1]))
+    seen, lines, size = set(), [], 0
+    for _, _, title, url in links:
+        if len(lines) >= HISTORY_LINKS:
+            break
+        if not url or url in seen or url in answer:
+            continue
+        seen.add(url)
+        line = f"- {title} — {url}" if title else f"- {url}"
+        if size + len(line) > HISTORY_LINKS_CHARS:
+            continue   # too long for what's left; a shorter one may still fit
+        lines.append(line)
+        size += len(line) + 1
+    return "\n[Links from the sources of this answer:\n" + "\n".join(lines) + "]" if lines else ""
+
+
 def _history(chat: dict) -> list[dict]:
-    """Earlier turns as plain messages; each answer carries a one-line note of what it opened, not the tool output."""
+    """Earlier turns as plain messages; each answer carries a one-line note of what it opened and the links its
+    tool results held (title + URL, capped), not the tool output itself."""
     msgs, steps = chat["messages"], chat["steps"]
     labels = _labels()
     turns, q, proposed = [], None, []
@@ -333,8 +431,10 @@ def _history(chat: dict) -> list[dict]:
             except (ValueError, TypeError):
                 pass
         elif m["role"] == "assistant" and q:
-            opened = [step_label(s["tool_name"], s["args"], labels) for s in steps if q["created_at"] <= s["created_at"] <= m["created_at"]]
+            turn_steps = [s for s in steps if q["created_at"] <= s["created_at"] <= m["created_at"]]
+            opened = [step_label(s["tool_name"], s["args"], labels) for s in turn_steps]
             note = f"\n\n[Opened for this answer: {'; '.join(opened)}]" if opened else ""
+            note += _links_note(turn_steps, m["content"])
             if proposed:
                 note += f"\n[Drafted agents: {'; '.join(proposed)}]"
             turns.append([{"role": "user", "content": q["content"]}, {"role": "assistant", "content": m["content"] + note}])
@@ -356,7 +456,7 @@ def _focus_block(chat: dict) -> str:
 def run_turn(client, chat_id: int, question: str, research: bool = False,
              cancel_event=None, on_step: Optional[Callable[[str], None]] = None) -> Optional[str]:
     """Answer one question in a thread; logs the question, tool steps and answer. Returns the answer or None."""
-    chat = db.get_chat(chat_id)
+    chat = db.get_chat(chat_id, with_results=True)
     if not chat:
         raise ValueError(f"no chat {chat_id}")
     history = _history(chat)

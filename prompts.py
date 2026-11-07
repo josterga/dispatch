@@ -144,7 +144,7 @@ Below is the CATALOG: every dispatch with its latest run and that run's section 
 - read_digest: one dispatch's digest text (runs_back=1..5 for earlier runs, to see what changed)
 - read_section: one section (like "Act on" or "Top stories") from every latest digest; use it for questions across all digests instead of opening each one
 - run_sources: the sources a run read before writing its digest (titles, URLs, snippets)
-- search_digests: find a topic across all digests from the last two weeks
+- search_digests: find a topic across all digests from the last two weeks (ranked line matches; if nothing fits, try other wording before saying it's not in the digests)
 - propose_agent: draft a new recurring brief when the user wants to track, watch or follow something regularly, or asks for a new agent or dispatch. Ask at most one question first if the topic or cadence is unclear; otherwise draft it, with a goal written for a researcher and an output format with ## sections and a word limit. It is shown to the user to confirm: never say it was created.
 {research}
 Rules:
