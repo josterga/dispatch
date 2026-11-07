@@ -20,6 +20,7 @@ from typing import Callable, Optional
 
 import db
 import digests
+import metrics
 from agent_config import DomainConfig
 from pipeline import run_agent
 from prompts import PROMPT_CHAT, PROMPT_CHAT_OFFER, PROMPT_CHAT_RESEARCH
@@ -262,7 +263,7 @@ def step_label(name: str, args: dict, labels: Optional[dict] = None) -> str:
 
 def _router(research: bool, on_step: Optional[Callable[[str], None]], client=None, cancel_event=None):
     labels = _labels()
-    used = {"chars": 0}
+    used = {"chars": 0, "urls": set(), "search_results": 0, "fetched_pages": 0}
 
     def route(name: str, args: dict, session_id: int) -> dict:
         args = args if isinstance(args, dict) else {}
@@ -272,7 +273,9 @@ def _router(research: bool, on_step: Optional[Callable[[str], None]], client=Non
             if not research:
                 return {"error": "Research is off for this message. Tell the user they can turn it on to search the web."}
             if name in _WEB:
-                return dispatch_tool(name, args, session_id)
+                result = dispatch_tool(name, args, session_id)
+                _note_web(used, name, args, result)
+                return result
         t0 = time.monotonic()
         try:
             if name == "research_run":
@@ -299,7 +302,19 @@ def _router(research: bool, on_step: Optional[Callable[[str], None]], client=Non
         used["chars"] += len(json.dumps(result))
         db.log_tool_call(session_id, name, args, result, int((time.monotonic() - t0) * 1000))
         return result
+    route.used = used
     return route
+
+
+def _note_web(used: dict, name: str, args: dict, result: dict) -> None:
+    """What web content reached the model this turn: the chat's "sources", like a digest's synthesizer inputs."""
+    if name == "web_search":
+        hits = [r.get("url") for r in result.get("results", []) if isinstance(r, dict) and r.get("url")]
+        used["search_results"] += len(hits)
+        used["urls"].update(hits)
+    elif name == "web_fetch" and "error" not in result and args.get("url"):
+        used["fetched_pages"] += 1
+        used["urls"].add(args["url"])
 
 
 def _history(chat: dict) -> list[dict]:
@@ -356,9 +371,14 @@ def run_turn(client, chat_id: int, question: str, research: bool = False,
     tools = DIGEST_TOOLS + [PROPOSE_TOOL] + (TOOLS + [RESEARCH_TOOL] if research else [])
     if on_step:
         on_step("thinking")
+    router = _router(research, on_step, client, cancel_event)
     answer = run_agent(client, history + [{"role": "user", "content": question}], chat_id,
                        tools=tools, system_prompt=system, cancel_event=cancel_event, think=False,
-                       max_iterations=MAX_ITERATIONS, phase="chat", tool_router=_router(research, on_step, client, cancel_event))
+                       max_iterations=MAX_ITERATIONS, phase="chat", tool_router=router)
+    used = router.used
+    if used["urls"]:   # only turns that went to the web have sources (digest-only turns: unknown, not zero)
+        metrics.get(chat_id).event("synth_input", "chat", "chat", urls=sorted(used["urls"]),
+                                   search_results=used["search_results"], fetched_pages=used["fetched_pages"])
     if not answer:
         db.log_message(chat_id, "error", "Cancelled." if cancel_event and cancel_event.is_set() else "No answer: the model call failed.")
     return answer

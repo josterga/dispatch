@@ -380,6 +380,11 @@ def set_session_metrics(session_id: int, metrics: dict) -> None:
     conn.commit()
 
 
+def next_run_event_seq(session_id: int) -> int:
+    row = _get_conn().execute("SELECT MAX(seq) FROM run_events WHERE session_id = ?", (session_id,)).fetchone()
+    return 0 if row[0] is None else row[0] + 1
+
+
 def get_run_events(session_id: int) -> list[dict]:
     conn = _get_conn()
     rows = conn.execute(
@@ -447,9 +452,11 @@ def sessions_needing_checks() -> list[dict]:
 
 
 def sessions_with_metrics(since: str) -> list[dict]:
+    """Runs for the dashboard (chat threads have metrics too, for their latest turn, but aren't runs)."""
     conn = _get_conn()
     rows = conn.execute(
-        "SELECT id, agent, source, dispatch_id, started_at, metrics FROM sessions WHERE metrics IS NOT NULL AND started_at >= ? ORDER BY started_at",
+        "SELECT id, agent, source, dispatch_id, started_at, metrics FROM sessions WHERE metrics IS NOT NULL AND started_at >= ? "
+        "AND COALESCE(source, '') != 'chat' ORDER BY started_at",
         (since,),
     ).fetchall()
     return [{**dict(r), "metrics": json.loads(r["metrics"])} for r in rows]
@@ -597,7 +604,12 @@ def list_chats(dispatch_id: Optional[int] = None, limit: int = 100) -> list[dict
     rows = conn.execute(
         f"""SELECT s.id, s.title, s.started_at, s.focus_session_id, f.dispatch_id AS focus_dispatch_id,
                    COALESCE((SELECT MAX(created_at) FROM messages WHERE session_id = s.id), s.started_at) AS updated_at,
-                   (SELECT COUNT(*) FROM messages WHERE session_id = s.id AND role = 'user') AS turns
+                   (SELECT COUNT(*) FROM messages WHERE session_id = s.id AND role = 'user') AS turns,
+                   json_extract(s.metrics, '$.status')        AS run_status,
+                   json_extract(s.metrics, '$.sources')       AS run_sources,
+                   json_extract(s.metrics, '$.timing.run_ms') AS run_ms,
+                   json_extract(s.metrics, '$.degraded')      AS run_degraded,
+                   json_extract(s.metrics, '$.checks')        AS run_checks
             FROM sessions s LEFT JOIN sessions f ON f.id = s.focus_session_id
             WHERE s.source = 'chat' {where}
             ORDER BY updated_at DESC LIMIT ?""",

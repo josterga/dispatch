@@ -298,14 +298,22 @@ class JobManager:
 
         def _run():
             _status, _result, _err = "error", None, None
+            # Each turn is recorded like a run (LLM calls, searches, fetches) into the chat's session;
+            # sessions.metrics holds the latest turn, run_events accumulate across turns.
+            queued_at = self._jobs[job_id]["started_at"]
+            metrics.start(chat_id, "chat", queued_at=queued_at, seq_start=db.next_run_event_seq(chat_id))
+            _mstatus, _exc = "error", None
             try:
                 answer = chat.run_turn(self.client, chat_id, question, research, cancel_event, on_step=set_step)
                 _status = "cancelled" if cancel_event.is_set() else ("done" if answer else "error")
+                _mstatus = _run_status(answer, cancel_event.is_set())
                 _result = answer
             except Exception as e:
+                _exc = e
                 _err = f"{type(e).__name__}: {e}"
                 db.log_message(chat_id, "error", _err)
             finally:
+                metrics.finish(chat_id, _mstatus, _result, _exc)
                 with self._lock:
                     self._jobs[job_id].update(status=_status, finished_at=time.monotonic(), step=None,
                                               result=_result, error=_err)

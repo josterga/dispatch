@@ -197,7 +197,7 @@ class HostSampler:
 
 class RunRecorder:
     def __init__(self, session_id: int, trigger: str, queued_at: Optional[str] = None,
-                 scheduled_for: Optional[str] = None, dispatch_id: Optional[int] = None):
+                 scheduled_for: Optional[str] = None, dispatch_id: Optional[int] = None, seq_start: int = 0):
         self.session_id = session_id
         self.t0 = time.monotonic()
         self.run: dict = {
@@ -209,7 +209,7 @@ class RunRecorder:
         self.config: Optional[dict] = None
         self._pending: list[dict] = []
         self._payloads: list[dict] = []
-        self._seq = 0
+        self._seq = seq_start   # a chat records one recorder per turn into the same session: keep seq unique
         self._lock = threading.Lock()
         self._owner = threading.get_ident()
         self._sampler = HostSampler(self.t0)
