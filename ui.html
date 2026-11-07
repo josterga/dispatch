@@ -195,6 +195,8 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .sb-item-sub { font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-item-prompt { margin-top: 5px; font-size: 12.5px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-item.unread .sb-item-prompt { color: var(--fg); }
+.chat-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--fg-2); font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.sb-item.chat .sb-item-prompt { color: var(--fg); }
 .sb-footer {
   padding: 10px 14px;
   border-top: 1px solid var(--line);
@@ -259,22 +261,11 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .config-dd .new-dropdown-item .tc { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--fg-4); }
 .config-dd .new-dropdown-item:last-child { border-top: 1px solid var(--line-2); }
 /* Ask (digest chat) */
-.ask { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; min-height: 0; }
-.ask-list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.ask-list-hdr { display: flex; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-.ask-filter { padding: 8px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
-.ask-items { overflow-y: auto; flex: 1; }
-.ask-item { display: block; width: 100%; text-align: left; padding: 10px 14px; border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
-.ask-item:hover { background: var(--hover); }
-.ask-item.active { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }
-.ask-item-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ask-item-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 10.5px; color: var(--fg-3); }
-.ask-empty { padding: 24px 14px; font-size: 12.5px; color: var(--fg-3); }
-.ask-thread { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.ask { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ask-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 .ask-thread-hdr { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); min-height: 49px; }
 .ask-thread-hdr .tag-chip { white-space: nowrap; flex-shrink: 0; }
 .ask-thread-title { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ask-thread-hdr .ask-back { display: none; }
 .chip-x { border: none; background: none; color: inherit; cursor: pointer; padding: 0 0 0 2px; font: inherit; }
 .ask-msgs { flex: 1; overflow-y: auto; padding: 16px 20px; min-height: 0; }
 .ask-msgs.empty { display: flex; flex-direction: column; justify-content: flex-end; }
@@ -295,10 +286,6 @@ body.theme-light .seg-btn.active { background: white; box-shadow: 0 1px 3px oklc
 .ask-composer .ask-focus-sel { width: auto; max-width: 220px; padding: 4px 8px; font-size: 12.5px; }
 .ask-research { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-2); cursor: pointer; }
 @media (max-width: 640px) {
-  .ask { grid-template-columns: minmax(0, 1fr); }
-  .ask[data-view="list"] .ask-thread, .ask[data-view="thread"] .ask-list { display: none; }
-  .ask-list { border-right: none; }
-  .ask-thread-hdr .ask-back { display: inline-flex; }
   .ask-thread-hdr { padding: 8px 12px; }
   .ask-msgs { padding: 12px 14px; }
   .ask-composer { padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
@@ -833,7 +820,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
   <aside id="sidebar">
     <div class="sb-brand">
       <div class="sb-brand-name">dispatch</div>
-      <button class="btn btn-ghost btn-sm" onclick="setSidebarCollapsed(true)" title="Hide runs sidebar">
+      <button class="btn btn-ghost btn-sm" onclick="setSidebarCollapsed(true)" title="Hide history">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="16 10 14 12 16 14"/></svg>
       </button>
     </div>
@@ -869,7 +856,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
     <div id="topbar">
       <div class="topbar-top">
         <div style="display:flex;gap:8px;align-items:flex-start">
-          <button class="btn btn-ghost btn-sm" id="sb-open-btn" onclick="setSidebarCollapsed(false)" title="Show runs sidebar" style="margin-top:1px">
+          <button class="btn btn-ghost btn-sm" id="sb-open-btn" onclick="setSidebarCollapsed(false)" title="Show history" style="margin-top:1px">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="14 10 16 12 14 14"/></svg>
           </button>
           <div class="topbar-heading">
@@ -929,7 +916,7 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
       </button>
       <button class="mob-tab-btn" id="mtab-runs" onclick="setMobileTab('runs')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 13 16 15"/></svg>
-        <span>Runs</span>
+        <span>History</span>
         <i class="run-dot" id="mtab-runs-dot" hidden></i>
       </button>
       <button class="mob-tab-btn" id="mtab-config" onclick="setMobileTab('config')">
@@ -1360,11 +1347,18 @@ function updateThemeBtn() {
 }
 
 // ── Sidebar mode / filter ──
-// One agent picker for the runs list (sidebar and mobile Runs): agents with runs, grouped by their first tag.
+// History = runs and chats in one list, newest first (sidebar and mobile History tab).
+// A chat counts toward an agent when it was started from one of that agent's digests.
+function chatAgent(c) {
+  return c.focus_dispatch_id ? allDispatches.find(d => d.id === c.focus_dispatch_id)?.agent || null : null;
+}
+
+// One picker for History: everything, chats only, or one agent (its runs and the chats about them).
 function runFilterHTML() {
   const counts = {};
   allSessions.forEach(s => { if (s.agent) counts[s.agent] = (counts[s.agent] || 0) + 1; });
-  if (activeFilter !== 'all' && !counts[activeFilter]) activeFilter = 'all';
+  askThreads.forEach(c => { const a = chatAgent(c); if (a) counts[a] = (counts[a] || 0) + 1; });
+  if (!['all', 'chats'].includes(activeFilter) && !counts[activeFilter]) activeFilter = 'all';
   const groups = {};
   Object.keys(counts).forEach(name => {
     const a = allAgents.find(x => x.name === name);
@@ -1373,14 +1367,31 @@ function runFilterHTML() {
   });
   const opt = (v, text) => `<option value="${esc(v)}"${activeFilter === v ? ' selected' : ''}>${esc(text)}</option>`;
   const groupNames = Object.keys(groups).sort((a, b) => (a === 'other') - (b === 'other') || a.localeCompare(b));
-  return `<select class="input" onchange="setFilter(this.value)" aria-label="Filter runs by agent">
-    ${opt('all', `All agents · ${allSessions.length} runs`)}
+  return `<select class="input" onchange="setFilter(this.value)" aria-label="Filter history">
+    ${opt('all', `Everything · ${allSessions.length + askThreads.length}`)}
+    ${opt('chats', `Chats · ${askThreads.length}`)}
     ${groupNames.map(g => `<optgroup label="${esc(g)}">${groups[g].sort((a, b) => a.label.localeCompare(b.label))
       .map(a => opt(a.name, `${a.label} · ${counts[a.name]}`)).join('')}</optgroup>`).join('')}
   </select>`;
 }
-function filteredSessions() {
-  return activeFilter === 'all' ? allSessions : allSessions.filter(s => s.agent === activeFilter);
+
+// [{ kind: 'run', s, at } | { kind: 'chat', c, at }], newest first, after the filter.
+function historyItems() {
+  const f = activeFilter;
+  const runs = f === 'chats' ? [] : (f === 'all' ? allSessions : allSessions.filter(s => s.agent === f))
+    .map(s => ({ kind: 'run', s, at: s.started_at }));
+  const chats = (f === 'all' || f === 'chats' ? askThreads : askThreads.filter(c => chatAgent(c) === f))
+    .map(c => ({ kind: 'chat', c, at: c.updated_at }));
+  return [...runs, ...chats].sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+
+function chatIsOpen(id) {
+  return askThreadId === id && (isMobile() ? mobileTab === 'ask' : dispatchTab === 'ask');
+}
+
+function chatPillHTML(c) {
+  const d = c.focus_dispatch_id && allDispatches.find(x => x.id === c.focus_dispatch_id);
+  return `<span class="chat-pill"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</span>${d ? ` <span class="tag-chip" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(dispatchLabel(d, 22))}</span>` : ''}`;
 }
 
 function initFilterStrip() {
@@ -1404,7 +1415,7 @@ function setSidebarMode() {
 function updateModeBtns() {
   const iconClock = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 13 16 15"/></svg>`;
   const nActive = activeJobs.size;
-  document.getElementById('sb-runs-hdr').innerHTML = `${iconClock} Runs <span class="cnt">${allSessions.length}</span>` +
+  document.getElementById('sb-runs-hdr').innerHTML = `${iconClock} History <span class="cnt">${allSessions.length + askThreads.length}</span>` +
     (nActive ? ` <i class="run-dot" title="${nActive} active"></i>` : '');
 }
 
@@ -1416,9 +1427,13 @@ function renderSidebar() {
 
 function renderSidebarList() {
   const list = document.getElementById('sb-list');
-  const items = filteredSessions();
-  if (!items.length) { list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--fg-3);font-size:12px">No runs yet</div>`; return; }
-  list.innerHTML = items.map(s => {
+  const items = historyItems();
+  if (!items.length) { list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--fg-3);font-size:12px">Nothing here yet</div>`; return; }
+  list.innerHTML = items.map(({ kind, s, c }) => {
+    if (kind === 'chat') return `<button class="sb-item chat${chatIsOpen(c.id) ? ' active' : ''}" onclick="askOpen(${c.id})">
+      <div class="sb-item-row">${chatPillHTML(c)}<span class="meta-mono" style="margin-left:auto;font-size:10.5px;flex-shrink:0">${esc(fmtTime(c.updated_at))}</span></div>
+      <div class="sb-item-prompt">${esc(c.title || 'Untitled')}</div>
+    </button>`;
     const isActive = runDrawerSessionId === s.id;
     const runBadge = `<span class="run-status" data-session="${s.id}">${runStatusHTML(s.id)}</span>`;
     return `<button class="sb-item${isActive ? ' active' : ''}${!s.viewed ? ' unread' : ''}" onclick="openRunDrawer(${s.id})">
@@ -1455,6 +1470,7 @@ function setTab(tab) {
   document.getElementById('topbar-title').textContent = TAB_TITLES[tab];
   try { localStorage.setItem('dispatch-tab', tab); } catch {}
   renderContent();
+  renderSidebarList();   // the open chat is highlighted only while on Ask
 }
 
 function setDispatchesView(v) {
@@ -1470,11 +1486,11 @@ function setMobileTab(tab) {
   ['digest','dashboard','ask','runs','config'].forEach(t => {
     document.getElementById('mtab-' + t).classList.toggle('active', t === tab);
   });
-  const titles = { digest: 'Digest', dashboard: 'Dashboard', ask: 'Ask', runs: 'Runs', config: 'Config' };
+  const titles = { digest: 'Digest', dashboard: 'Dashboard', ask: 'Ask', runs: 'History', config: 'Config' };
   document.getElementById('mob-title').childNodes[0].textContent = titles[tab];
   const counts = {
     digest: digestItems.length,
-    runs: allSessions.length
+    runs: allSessions.length + askThreads.length
   };
   document.getElementById('mob-count').textContent = counts[tab] || '';
   try { localStorage.setItem('dispatch-mtab', tab); } catch {}
@@ -1610,10 +1626,8 @@ let askThreads = [];
 let askThreadId = null;     // open thread, or null = new chat
 let askThread = null;       // GET /api/chats/{id}
 let askFocus = null;        // new chat only: { session_id, dispatch_id, label }
-let askDispatchFilter = null;
 let askResearch = true;   // web on by default; untick for a digests-only message
 let askDraft = '';
-let askMobileView = 'thread'; // list | thread (mobile only); opens on the new chat with Today
 let askPollTimer = null;
 let chatCounts = {};
 
@@ -1624,11 +1638,14 @@ async function loadChatCounts() {
   } catch {}
 }
 
+// Chats are listed with runs in the History sidebar (and the mobile History tab).
 async function loadChats() {
   try {
-    const r = await fetch('/api/chats' + (askDispatchFilter ? `?dispatch_id=${askDispatchFilter}` : ''), { headers: headers() });
+    const r = await fetch('/api/chats', { headers: headers() });
     if (r.ok) askThreads = await r.json();
-  } catch {}
+  } catch { return; }
+  renderSidebar();
+  if (isMobile() && mobileTab === 'runs') renderMobileRuns();
 }
 
 function showAsk() {
@@ -1640,32 +1657,32 @@ function askAbout(sessionId, dispatchId) {
   const c = allDispatches.find(d => d.id === dispatchId);
   askFocus = { session_id: sessionId, dispatch_id: dispatchId, label: c ? dispatchLabel(c, 40) : 'this run' };
   askThreadId = null; askThread = null; askDraft = '';
-  askMobileView = 'thread';
   closeRunDrawer();
   showAsk();
+  renderSidebarList();
 }
 
+// "N chats" on a digest card: show History filtered to that agent (its runs and the chats about them).
 function askShowDispatchChats(dispatchId) {
-  askDispatchFilter = dispatchId;
-  askThreadId = null; askThread = null; askFocus = null;
-  askMobileView = 'list';
-  showAsk();
+  const c = allDispatches.find(d => d.id === dispatchId);
+  if (!c) return;
+  setFilter(c.agent);
+  if (isMobile()) setMobileTab('runs');
+  else setSidebarCollapsed(false);
 }
 
 function askNew() { startChat('', { focus: true }); }
 
-// The main "New chat" action: open Ask on an empty thread (Today + prompts), optionally with a draft.
+// The main "New chat" action: open Ask on an empty thread (suggestion chips), optionally with a draft.
 // Focus only on a tap/click: renderAsk() draws the composer synchronously, so focus stays inside the
-// user gesture and iOS raises the keyboard. Never focus on first load (keyboard over the Today list).
+// user gesture and iOS raises the keyboard. Never focus on first load (keyboard over the chips).
 function startChat(draft = '', { focus = false } = {}) {
-  const hadFilter = askDispatchFilter !== null;
   clearTimeout(askPollTimer);
-  askThreadId = null; askThread = null; askFocus = null; askDispatchFilter = null;
+  askThreadId = null; askThread = null; askFocus = null;
   askDraft = draft;
-  askMobileView = 'thread';
   closeNewMenus();
-  if (hadFilter) askThreads = [];   // the list was filtered to one dispatch; reload it unfiltered
   showAsk();
+  renderSidebarList();
   if (focus) askFill(draft);
 }
 
@@ -1681,16 +1698,15 @@ function askFill(text) {
   else input.setSelectionRange(text.length, text.length);
 }
 
+// Open a chat from History (or a chip): switch to Ask once it has loaded.
 async function askOpen(id) {
   askThreadId = id; askFocus = null; askDraft = '';
-  askMobileView = 'thread';
+  closeRunDrawer();
+  renderSidebarList();
   await loadChat();
-  renderAsk();
-}
-
-function askBack() {
-  askMobileView = 'list';
-  renderAsk();
+  if (askThreadId !== id) return;
+  const onAsk = isMobile() ? mobileTab === 'ask' : dispatchTab === 'ask';
+  if (onAsk) renderAsk(); else showAsk();
 }
 
 async function loadChat() {
@@ -1714,29 +1730,9 @@ async function pollChat() {
 
 async function renderAsk() {
   const el = document.getElementById('content');
-  if (!el.querySelector('.ask')) el.innerHTML = `<div class="ask"><aside class="ask-list" id="ask-list"></aside><section class="ask-thread" id="ask-thread"></section></div>`;
-  const ask = el.querySelector('.ask');
-  ask.dataset.view = askMobileView;
+  if (!el.querySelector('.ask')) el.innerHTML = `<div class="ask"><section class="ask-thread" id="ask-thread"></section></div>`;
   // Draw the thread before any await, so a caller (startChat) can focus the composer in the same tap.
   renderAskThread();
-  renderAskList();
-  if (!askThreads.length) { await loadChats(); renderAskList(); if (!askThread) renderAskMessages(); }  // chips use the chat list
-}
-
-function renderAskList() {
-  const box = document.getElementById('ask-list');
-  if (!box) return;
-  const filterLabel = askDispatchFilter ? dispatchLabel(allDispatches.find(d => d.id === askDispatchFilter) || { label: 'dispatch' }, 30) : '';
-  const items = askThreads.map(t => `<button class="ask-item${t.id === askThreadId ? ' active' : ''}" onclick="askOpen(${t.id})">
-      <div class="ask-item-title">${esc(t.title || 'Untitled')}</div>
-      <div class="ask-item-meta">${t.focus_dispatch_id ? `<span class="tag-chip">${esc(dispatchLabel(allDispatches.find(d => d.id === t.focus_dispatch_id) || { label: '?' }, 22))}</span>` : ''}
-        <span class="meta-mono">${esc(fmtRelTime(t.updated_at))} · ${t.turns} q</span></div>
-    </button>`).join('');
-  box.innerHTML = `<div class="ask-list-hdr">
-      <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center" onclick="askNew()">New chat</button>
-    </div>
-    ${askDispatchFilter ? `<div class="ask-filter"><span class="meta">Chats about</span> <button class="tag-chip active" onclick="askDispatchFilter=null;loadChats().then(renderAsk)" title="Show all chats">${esc(filterLabel)} ×</button></div>` : ''}
-    <div class="ask-items">${items || `<div class="ask-empty">${askDispatchFilter ? 'No chats about this dispatch yet.' : 'No chats yet. Ask anything about your digests.'}</div>`}</div>`;
 }
 
 const ASK_SUGGEST_FOCUS = ["What's new here since the last run?", 'Which of these matter for me?', 'Show the sources for the top item'];
@@ -1797,7 +1793,6 @@ function renderAskThread() {
   const title = t ? esc(t.title || 'Chat') : 'New chat';
   const trash = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`;
   box.innerHTML = `<div class="ask-thread-hdr">
-      <button class="btn btn-ghost btn-sm ask-back" onclick="askBack()" aria-label="Back to chats">‹ Chats</button>
       <div class="ask-thread-title">${title}</div>
       ${t && focusLabel ? `<span class="tag-chip" title="This chat started from this digest; its text is pre-loaded">about: ${esc(focusLabel)}</span>` : ''}
       ${t ? `<button class="btn btn-ghost btn-sm btn-danger" style="margin-left:auto" title="Delete chat" onclick="askDelete(${t.id})">${trash}</button>` : ''}
@@ -1980,7 +1975,7 @@ async function askDelete(id) {
   if (!confirm('Delete this chat?')) return;
   const r = await fetch(`/api/chats/${id}`, { method: 'DELETE', headers: headers() });
   if (!r.ok) { setStatus((await r.json().catch(() => ({}))).detail || 'Could not delete'); return; }
-  askThreadId = null; askThread = null; askMobileView = 'list';
+  askThreadId = null; askThread = null;
   await Promise.all([loadChats(), loadChatCounts()]);
   renderAsk();
 }
@@ -2089,11 +2084,17 @@ function renderMobileDispatchCards() {
 
 function renderMobileRuns() {
   const el = document.getElementById('content');
-  if (!allSessions.length) {
-    el.innerHTML = `<div class="empty-state">No runs yet.</div>`;
+  if (!allSessions.length && !askThreads.length) {
+    el.innerHTML = `<div class="empty-state">No runs or chats yet.</div>`;
     return;
   }
-  const cards = filteredSessions().map(s => `
+  const card = 'background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;color:var(--fg);display:block;width:100%';
+  const cards = historyItems().map(({ kind, s, c }) => kind === 'chat' ? `
+    <button style="${card}" onclick="askOpen(${c.id})">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0">${chatPillHTML(c)}
+        <span class="meta-mono" style="margin-left:auto;font-size:10.5px;flex-shrink:0">${esc(fmtTime(c.updated_at))}</span></div>
+      <div style="margin-top:6px;font-size:13.5px;color:var(--fg);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title || 'Untitled')}</div>
+    </button>` : `
     <button style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;color:var(--fg);display:block;width:100%" onclick="openRunDrawer(${s.id})">
       <div style="display:flex;align-items:center;gap:6px">
         ${pillHTML(s.agent)}
@@ -3296,7 +3297,7 @@ async function archiveDispatchFromSheet() {
 
 // ── Data loading ──
 async function loadSessions() {
-  const agent = activeFilter === 'all' ? '' : `&agent=${activeFilter}`;
+  const agent = ['all', 'chats'].includes(activeFilter) ? '' : `&agent=${activeFilter}`;
   try {
     const sr = await fetch(`/api/sessions?limit=100${agent}`, { headers: headers() });
     if (!sr.ok) return;
@@ -3327,7 +3328,7 @@ async function loadDigest() {
 }
 
 async function refreshAll() {
-  await Promise.all([loadSessions(), loadDispatches(), loadDigest(), loadAgents()]);
+  await Promise.all([loadSessions(), loadDispatches(), loadDigest(), loadAgents(), loadChats()]);
   renderDispatch();
 }
 
@@ -4058,7 +4059,7 @@ function initMobileKeyboard() {
     setTab(TAB_TITLES[tab] ? tab : 'ask');
   });
 
-  refreshTimer = setInterval(() => { loadSessions(); loadDispatches(); loadDigest(); }, 30000);
+  refreshTimer = setInterval(() => { loadSessions(); loadDispatches(); loadDigest(); loadChats(); }, 30000);
   pollJobs();
 })();
 

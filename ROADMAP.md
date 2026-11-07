@@ -16,6 +16,7 @@ Planned:
 - [x] **Open on Ask, and put it first.** Tab order Ask · Digest · Dashboard · Config (mobile: Ask · Digest · Dashboard · Runs · Config). First load opens Ask; after that, the last tab is restored.
 - [x] **A quiet new chat.** No intro text, digest list or page title on Ask: the empty chat is just suggestion chips above the composer, built from runs and chats (new runs since you last chatted about a digest, fresh digests, the latest chat to continue), with a "Research the latest on …" / "Track … every weekday morning" starter always included.
 - [x] **Digest cards start collapsed**, so a long list of dispatches is easy to scan.
+- [x] **One History list.** Chats and runs share the sidebar (mobile: the History tab), newest first, with an Everything / Chats / per-agent filter. Ask no longer has its own chat list.
 - [x] Keep: the run drawer's "schedule this" (opens the dispatch form prefilled from a run).
 
 ## After that
