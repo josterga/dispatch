@@ -27,6 +27,7 @@ METRICS_VERSION = 2  # 2: self-checks (degraded, checks)
 PAYLOAD_RETENTION_DAYS = int(os.getenv("PAYLOAD_RETENTION_DAYS", "30"))
 HOST_SAMPLE_SECONDS = float(os.getenv("HOST_SAMPLE_SECONDS", "5"))
 SLOW_FACTOR = float(os.getenv("CHECK_SLOW_FACTOR", "3"))  # slower than this × the dispatch's median = degraded
+QUIET_MAX_URLS = int(os.getenv("CHECK_QUIET_MAX_URLS", "3"))  # "Quiet day" summary over this many cited sources = degraded
 _RELOAD_MS = 1000           # load_duration above this = the model was (re)loaded for the call
 _CTX_NEAR_FULL = 0.95       # prompt tokens >= 95% of num_ctx = input probably cut by Ollama
 
@@ -409,7 +410,8 @@ def _output_stats(output: Optional[str], config: Optional[dict]) -> dict:
     headings = [l.lstrip("#").strip() for l in text.splitlines() if re.match(r"^#{1,6} ", l)]
     urls = sorted({u.rstrip(".,;:") for u in _URL_RE.findall(text)})
     out: dict = {"chars": len(text), "words": len(text.split()), "headings": headings, "urls": urls,
-                 "labels": {"update": len(re.findall(r"\bUpdate:", text)), "new": len(re.findall(r"\bNew:", text))}}
+                 "labels": {"update": len(re.findall(r"\bUpdate:", text)), "new": len(re.findall(r"\bNew:", text))},
+                 "quiet_summary": bool(re.match(r"\s*Summary:\s*Quiet day", text, re.I))}
     template = (config or {}).get("output_template") or ""
     required = [l.lstrip("#").strip() for l in template.splitlines() if re.match(r"^#{1,6} ", l)]
     if required:
@@ -651,6 +653,9 @@ def run_checks(m: dict, median_ms: Optional[int]) -> list[dict]:
     missing = (m.get("output") or {}).get("missing_sections")
     if missing and m.get("status") == "done":
         hit("missing_sections", "missing: " + ", ".join(missing))
+    out = m.get("output") or {}
+    if out.get("quiet_summary") and len(out.get("urls") or []) >= QUIET_MAX_URLS and m.get("status") == "done":
+        hit("quiet_summary", f"the summary says quiet day, but the digest cites {len(out['urls'])} sources")
     recall, labels = m.get("recall") or {}, (m.get("output") or {}).get("labels") or {}
     if recall.get("repeat_urls") and not recall.get("new_urls") and not (labels.get("update") or labels.get("new")) \
             and m.get("status") == "done":
