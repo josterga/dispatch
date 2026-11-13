@@ -66,6 +66,8 @@ _ollama_failure_until: float = 0.0
 
 def _ollama_search(query: str) -> tuple[Optional[list], Optional[str]]:
     global _ollama_failure_until
+    if not os.getenv("OLLAMA_API_KEY"):
+        return None, None  # no key: provider off (like Brave)
     try:
         r = requests.post(
             "https://ollama.com/api/web_search",

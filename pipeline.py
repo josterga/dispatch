@@ -317,7 +317,7 @@ def _load_elsewhere(session_id: int, config: DomainConfig, against: str) -> Opti
         print(f"[pipeline] elsewhere: WARNING: could not load today's other digests ({type(e).__name__}: {e})")
         return None
     if other:
-        print(f"[pipeline] elsewhere: {len(other['digests'])} other digest(s) today, {other['items']} items, {other['chars']} chars")
+        print(f"[pipeline] elsewhere: {len(other['digests'])} other digest(s) today, {other['items']} items, {other.get('summaries', 0)} summaries, {other['chars']} chars")
         metrics.get(session_id).event("recall", "synthesizer", "recall", sub="elsewhere", runs=len(other["digests"]),
                                       chars=other["chars"], items=other["items"])
     return other

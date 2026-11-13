@@ -80,7 +80,7 @@ Rules:
 - If something is uncertain or not confirmed in the research, flag it explicitly.
 - Only include URLs that appeared verbatim in the research. Never construct or infer URLs.
 - For each claim or fact, cite the source URL immediately after: (source: https://...)
-- Start with exactly one line "Summary: " followed by one sentence (under 25 words) naming the most important item or two in this digest, even when they are routine (the best deal, the biggest change, the main disruption). Write "Summary: Quiet day: nothing major." only when the digest has no items at all. Then a blank line, then the format below.
+- Start with exactly one line "Summary: " followed by one sentence (under 25 words) naming the most important item or two in this digest that no other digest has already headlined (see ALREADY COVERED TODAY, if present), even when they are routine (the best deal, the biggest change, the main disruption). Write "Summary: Quiet day: nothing major." only when the digest has no items at all. Then a blank line, then the format below.
 
 Output format:
 {output_template}"""
@@ -92,7 +92,7 @@ Rules:
 - Do not duplicate stories or items. If multiple tracks surfaced the same item, include it once under the most relevant category.
 - Only include URLs that appeared verbatim in the sub-results. Never construct or infer URLs.
 - If something is uncertain or not confirmed in the research, flag it explicitly.
-- Start with exactly one line "Summary: " followed by one sentence (under 25 words) naming the most important item or two in this digest, even when they are routine (the best deal, the biggest change, the main disruption). Write "Summary: Quiet day: nothing major." only when the digest has no items at all. Then a blank line, then the format below.
+- Start with exactly one line "Summary: " followed by one sentence (under 25 words) naming the most important item or two in this digest that no other digest has already headlined (see ALREADY COVERED TODAY, if present), even when they are routine (the best deal, the biggest change, the main disruption). Write "Summary: Quiet day: nothing major." only when the digest has no items at all. Then a blank line, then the format below.
 
 Output format:
 {output_template}"""
@@ -122,6 +122,7 @@ How to use it:
 - If an item in the research is the same story as one above, include it only if it is central to this digest's topic; then keep it to one line ending "(also in <digest name>)".
 - Otherwise leave it out, and count it in the Skipped line if there is one.
 - Never drop items that belong in sections such as Vendor watch, Act on, Urgent or Could involve me: those are always kept in full.
+- Your Summary line must not lead with a story from the "Summary lines (headlines) already used" or the lead lines above: name this digest's own top item instead. Only if every item is one of those stories, name it in a few words and say what this digest adds.
 - This list is context only: never cite it or take facts from it."""
 
 # Added to the planner prompt when the dispatch has an earlier digest.

@@ -239,7 +239,7 @@ _YEAR_RE = re.compile(r"^(?:19|20)\d\d$")
 
 def key_terms(text: Optional[str]) -> set[str]:
     """Names, acronyms and numbers in a text, lowercased: what two items about the same story share."""
-    terms = {t.lower().strip(".,") for t in _KEY_RE.findall(text or "")} - _COMMON
+    terms = {re.sub(r"['’]s$", "", t.lower().strip(".,")) for t in _KEY_RE.findall(text or "")} - _COMMON
     return {t for t in terms if len(t) > 1 and not _YEAR_RE.match(t)}
 
 
@@ -254,7 +254,9 @@ def covered_today(session_id: int, against: Optional[str] = None, hours: int = 2
     """Other dispatches' latest digests from the last `hours`, as lead lines grouped by dispatch (cross-dispatch dedupe).
 
     With `against` (this run's research), only leads sharing at least `min_shared` key terms with it are kept, so the
-    block lists likely overlaps instead of everything. {block, digests: [label…], items, chars}, or None.
+    block lists likely overlaps instead of everything. Each digest's Summary line is filtered the same way and listed
+    first (so truncation drops leads, not summaries), so a story another digest already headlined isn't headlined again.
+    {block, digests: [label…], items, summaries, chars}, or None.
     """
     own = db.session_dispatch_id(session_id)
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
@@ -263,15 +265,21 @@ def covered_today(session_id: int, against: Optional[str] = None, hours: int = 2
         return None
     labels = {d["id"]: d.get("label") or d["agent"] for d in db.get_dispatches()}
     per = max(300, max_chars // len(rows))
-    parts, names, items = [], [], 0
+    parts, names, items, heads = [], [], 0, []
     research = key_terms(against) if against else None
     for r in rows:
+        label = labels.get(r["dispatch_id"], f"dispatch {r['dispatch_id']}")
+        head = summary(r["content"])
+        # No 60% test here: a summary often names two stories, so only one of them may be in this run's research.
+        if head and not head.lower().startswith("quiet day") and (
+                research is None or len(key_terms(head) & research) >= min_shared):
+            heads.append(f"- [{label}] {head}")
+            names.append(label)
         leads = item_leads(r["content"])
         if research is not None:
             leads = [l for l in leads if _overlaps(key_terms(l), research, min_shared)]
         if not leads:
             continue
-        label = labels.get(r["dispatch_id"], f"dispatch {r['dispatch_id']}")
         lines, size = [], 0
         for lead in leads:
             if size + len(lead) + 3 > per:
@@ -279,11 +287,14 @@ def covered_today(session_id: int, against: Optional[str] = None, hours: int = 2
             lines.append(f"- {lead}")
             size += len(lead) + 3
         parts.append(f"[{label}]\n" + "\n".join(lines))
-        names.append(label)
+        if label not in names:
+            names.append(label)
         items += len(lines)
-    if not parts:
+    if not parts and not heads:
         return None
+    if heads:
+        parts.insert(0, "Summary lines (headlines) already used:\n" + "\n".join(heads))
     block = "\n".join(parts)
     if len(block) > max_chars:
         block = block[:max_chars].rsplit("\n", 1)[0] + "\n[…]"
-    return {"block": block, "digests": names, "items": items, "chars": len(block)}
+    return {"block": block, "digests": names, "items": items, "summaries": len(heads), "chars": len(block)}
