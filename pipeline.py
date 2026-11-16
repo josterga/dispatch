@@ -873,7 +873,7 @@ class AgentPipeline:
             else:
                 compact.append(self._tag_pages(entry))
 
-        output = json.dumps(compact, indent=2)
+        output = json.dumps(compact, indent=2, ensure_ascii=False)
         if all_source_errors:
             error_counts: dict[str, list[str]] = {}
             for errs in all_source_errors.values():
