@@ -62,6 +62,9 @@ TOOLS = [
 ]
 
 BRAVE_API_KEY = os.getenv("BRAVE_API_KEY", "")
+# Local intel inbox: Direct Fetch URLs on this origin with path /new are sent as POST with the read token.
+INBOX_URL = os.getenv("INBOX_URL", "http://127.0.0.1:8099").rstrip("/")
+INBOX_READ_TOKEN = os.getenv("INBOX_READ_TOKEN", "")
 
 _ollama_failure_until: float = 0.0
 
@@ -262,6 +265,12 @@ def _is_local_url(url: str) -> bool:
     return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
+def _is_inbox_new(url: str) -> bool:
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    return f"{u.scheme}://{u.netloc}" == INBOX_URL and u.path == "/new"
+
+
 def call_web_fetch(url: str, trusted: bool = False) -> dict:
     """Fetch a page as text, locally (no cloud reader). The result's "meta" (HTTP status, sizes, timings) is for
     run metrics only: callers pop it before handing the content to a model.
@@ -299,13 +308,13 @@ def _fetch(url: str, local: bool, meta: dict, trusted: bool = False) -> dict:
     meta["via"] = "http"
     try:
         t0 = time.monotonic()
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"}
+        method = "GET"
+        if trusted and _is_inbox_new(url):
+            method = "POST"
+            headers["X-Inbox-Token"] = INBOX_READ_TOKEN
         with (requests.Session() if trusted else fetch_guard.public_session()) as s:
-            r = s.get(
-                url,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"},
-                timeout=12,
-                allow_redirects=True,
-            )
+            r = s.request(method, url, headers=headers, timeout=12, allow_redirects=True)
         meta.update(status=r.status_code, bytes=len(r.content), ctype=r.headers.get("content-type", ""),
                     http_ms=int((time.monotonic() - t0) * 1000), redirects=len(r.history) or None)
         if r.url != url:

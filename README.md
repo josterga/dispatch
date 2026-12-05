@@ -168,6 +168,8 @@ tool_bindings: [web_fetch]  # required — or omit tool_bindings entirely
 
 Skips the LLM planner entirely. Each URL is fetched directly (with `{today}` substituted as YYYY-MM-DD). Results go straight into the research buffer.
 
+Direct Fetch URLs are the only fetches that may reach loopback or private addresses. URLs a model chooses (planner and validator queries, ranker picks, chat tool calls) and link-validator checks connect to public addresses only (`fetch_guard.py`); a refused fetch shows as `blocked` in run metrics.
+
 Best for RSS feeds, known API endpoints, or structured data pages updated on a schedule. Note: `tool_bindings` must include `web_fetch` or be empty — the default `["web_search"]` will silently skip direct URLs.
 
 ### 4. Domain-biased search
@@ -287,6 +289,8 @@ Open **Config → Settings** in the web UI to change these at any time. A server
 | `PAYLOAD_RETENTION_DAYS` | `30` | How long full LLM inputs/outputs of each run are kept for the run inspector |
 | `HOST_SAMPLE_SECONDS` | `5` | CPU/GPU/memory/temperature sampling interval during runs (Linux only) |
 | `CHECK_SLOW_FACTOR` | `3` | A run slower than this × its dispatch's median is flagged degraded |
+| `INBOX_URL` | `http://127.0.0.1:8099` | Local intel inbox origin: Direct Fetch URLs on it with path `/new` are sent as POST with `INBOX_READ_TOKEN` |
+| `INBOX_READ_TOKEN` | unset | Read token for the inbox's `/new` (the inbox's `INBOX_READ_TOKEN`); unset = `/new` answers 403 |
 
 ## Web UI
 
