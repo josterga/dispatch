@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from ddgs import DDGS
 
 import db
+import fetch_guard
 
 load_dotenv(override=True)
 
@@ -261,14 +262,16 @@ def _is_local_url(url: str) -> bool:
     return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
-def call_web_fetch(url: str) -> dict:
+def call_web_fetch(url: str, trusted: bool = False) -> dict:
     """Fetch a page as text, locally (no cloud reader). The result's "meta" (HTTP status, sizes, timings) is for
-    run metrics only: callers pop it before handing the content to a model."""
+    run metrics only: callers pop it before handing the content to a model.
+    trusted=True only for operator-configured Direct Fetch URLs; every other URL may reach public addresses only
+    (fetch_guard)."""
     print(f"[web_fetch]  Fetching: {url}")
     t0 = time.monotonic()
     local = _is_local_url(url)
     meta: dict = {"local": local}
-    result = _fetch(url, local, meta)
+    result = _fetch(url, local, meta, trusted)
     content = result.get("content") or ""
     meta["chars"] = len(content)
     meta["ms"] = int((time.monotonic() - t0) * 1000)
@@ -292,16 +295,17 @@ def _html_text(html: str, url: str, meta: dict) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _fetch(url: str, local: bool, meta: dict) -> dict:
+def _fetch(url: str, local: bool, meta: dict, trusted: bool = False) -> dict:
     meta["via"] = "http"
     try:
         t0 = time.monotonic()
-        r = requests.get(
-            url,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"},
-            timeout=12,
-            allow_redirects=True,
-        )
+        with (requests.Session() if trusted else fetch_guard.public_session()) as s:
+            r = s.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"},
+                timeout=12,
+                allow_redirects=True,
+            )
         meta.update(status=r.status_code, bytes=len(r.content), ctype=r.headers.get("content-type", ""),
                     http_ms=int((time.monotonic() - t0) * 1000), redirects=len(r.history) or None)
         if r.url != url:
@@ -327,6 +331,10 @@ def _fetch(url: str, local: bool, meta: dict) -> dict:
         print("[web_fetch] ERROR: Request timed out")
         meta["err"] = "timeout"
         return {"error": "Web fetch timed out"}
+    except fetch_guard.BlockedAddress as e:
+        print(f"[web_fetch] {e}")
+        meta["err"] = "blocked"
+        return {"error": str(e)}
     except Exception as e:
         print(f"[web_fetch] ERROR: {e}")
         meta["err"] = f"{type(e).__name__}: {e}"[:300]

@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 import db
 import digests
+import fetch_guard
 import metrics
 from agent_config import SubQueryConfig, DomainConfig
 from prompts import (
@@ -361,6 +362,7 @@ class AgentPipeline:
         self._checked_urls: set[str] = set()   # URLs already HEAD-checked
         self._fetched_urls: set[str] = set()   # URLs already fetched by the fetcher
         self._summarized_urls: set[str] = set()
+        self._direct_urls: set[str] = set()    # this run's Direct Fetch URLs: the only fetches that may reach loopback
         self.elsewhere: Optional[dict] = None  # other dispatches' digests from today (top-level pipeline only)
         self.empty_reason: Optional[str] = None  # set when run() returns None; see EMPTY_REASONS
 
@@ -389,6 +391,7 @@ class AgentPipeline:
         if self.config.direct_sources:
             today = datetime.now().strftime("%Y-%m-%d")
             queries = [u.replace("{today}", today) for u in self.config.direct_sources]
+            self._direct_urls = set(queries)
             print(f"[pipeline] planner: {len(queries)} direct_sources" + (" + web search" if mixed else " (skipped planner)"))
             self.rec.event("decision", "planner", "planner", sub=self.sub, direct_sources=True, queries=queries)
         if mixed or not self.config.direct_sources:
@@ -580,7 +583,7 @@ class AgentPipeline:
             if q.startswith("http://") or q.startswith("https://"):
                 if allowed and "web_fetch" not in allowed:
                     return q, {"skipped": "web_fetch not bound"}, t0
-                return q, call_web_fetch(q), t0
+                return q, call_web_fetch(q, trusted=q in self._direct_urls), t0
             if allowed and "web_search" not in allowed:
                 return q, {"skipped": "web_search not bound"}, t0
             return q, call_web_search(q, freshness=self.freshness), t0
@@ -663,12 +666,13 @@ class AgentPipeline:
             t0 = time.monotonic()
             out: dict = {"url": url}
             try:
-                resp = requests.head(
-                    url,
-                    headers={"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"},
-                    timeout=TIMEOUT,
-                    allow_redirects=True,
-                )
+                with fetch_guard.public_session() as s:
+                    resp = s.head(
+                        url,
+                        headers={"User-Agent": "Mozilla/5.0 (compatible; local-web-search/1.0)"},
+                        timeout=TIMEOUT,
+                        allow_redirects=True,
+                    )
                 out["status"] = resp.status_code
                 # 405: HEAD not allowed but URL exists; 403: some sites block HEAD but serve GET — treat as alive
                 out["ok"] = resp.status_code in (403, 405) or resp.status_code < 400
