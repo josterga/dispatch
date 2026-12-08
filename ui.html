@@ -3948,7 +3948,7 @@ async function loadSettings() {
       <div>
         <div style="font-size:12px;font-weight:600;color:var(--fg-2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em">Personalization</div>
         ${f('s-location', 'Location', inp('s-location', val('LOCATION'), 'text', 'e.g. San Francisco, CA'), 'Used to localize search results and agent context')}
-        ${f('s-profile', 'About me', inp('s-profile', val('USER_PROFILE'), 'text', 'e.g. My setup: Ubuntu ThinkPad (Ollama, Tailscale), Raspberry Pi, Mac. Interests: …'), 'One line the digest chat knows about you, to judge what matters to you. List what you run and care about; avoid "no X" (the local model can misread negations)')}
+        ${f('s-profile', 'About me', inp('s-profile', val('USER_PROFILE'), 'text', 'e.g. I run a home server with Ollama. Interests: AI tools, security, local news …'), 'One line the digest chat knows about you, to judge what matters to you. List what you run and care about; avoid "no X" (the local model can misread negations)')}
       </div>
       <hr style="border:none;border-top:1px solid var(--line)">
       <details>

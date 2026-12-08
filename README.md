@@ -289,26 +289,30 @@ Open **Config → Settings** in the web UI to change these at any time. A server
 | `PAYLOAD_RETENTION_DAYS` | `30` | How long full LLM inputs/outputs of each run are kept for the run inspector |
 | `HOST_SAMPLE_SECONDS` | `5` | CPU/GPU/memory/temperature sampling interval during runs (Linux only) |
 | `CHECK_SLOW_FACTOR` | `3` | A run slower than this × its dispatch's median is flagged degraded |
-| `INBOX_URL` | `http://127.0.0.1:8099` | Local intel inbox origin: Direct Fetch URLs on it with path `/new` are sent as POST with `INBOX_READ_TOKEN` |
-| `INBOX_READ_TOKEN` | unset | Read token for the inbox's `/new` (the inbox's `INBOX_READ_TOKEN`); unset = `/new` answers 403 |
+| `INBOX_URL` | `http://127.0.0.1:8099` | Optional local feed inbox (a service that collects feed items and hands out unread ones at `/new`): Direct Fetch URLs on this origin with path `/new` are sent as POST with `INBOX_READ_TOKEN` |
+| `INBOX_READ_TOKEN` | unset | Token sent to the inbox's `/new` in the `X-Inbox-Token` header; leave unset if you don't run an inbox |
 
 ## Web UI
 
-The web UI (`/`) is a single-page app: three tabs plus a **Config** menu, with the same layout on mobile.
+The web UI (`/`) is a single-page app: **Digest · Ask · Dashboard** tabs plus a **Config** menu, and a **History** sidebar. On mobile the tab bar is Digest · Ask · Dashboard · History · Config. First load opens Digest; after that the last tab is restored.
+
+**New chat** (top bar and mobile header) is the main action: it opens Ask on an empty thread. Agents and dispatches can be drafted there or created by hand from their Config lists.
 
 ### Tabs
 
-**Digest** — a compiled briefing assembled from the most recent run of each active dispatch. Skips dispatches that haven't run yet. Each section has **Ask** to discuss that digest in the Ask tab.
+**Digest** — a compiled briefing assembled from the most recent run of each active dispatch. Skips dispatches that haven't run yet. Cards start collapsed so a long list is easy to scan; each card header shows a one-sentence summary of the run (top items, or "Quiet day" when there is nothing new). Each section has **Ask** to discuss that digest in the Ask tab.
 
 **Dashboard** — run stats per dispatch: run count, success rate, median duration, next run, and recent runs. Runs that fail their self-checks (empty output, errors, unusually slow) are flagged as degraded. Open a run to inspect its timing, sources, fetches, and every LLM call.
 
-**Ask** — chat about your digests. Pick a digest (or start from **Ask about this** on a run) and ask follow-ups; answers draw on your digests, and with **Research** on (the default) a message can also search the web and read pages, or start a full **research run** (the dispatch pipeline on your question, fresh, with no digest context; it shows up in Runs with its sources). Ask it to track or follow a topic and it drafts a new agent, with an optional schedule, as a card you can edit and then create; nothing is created until you click. Agents and dispatches made this way are tagged `chat`. The **About me** setting tells it what's relevant to you.
+**Ask** — chat about your digests. An empty chat shows up to four suggestion chips built from your runs and chats (new runs since you last discussed a digest, fresh digests, the latest chat to continue) plus a starter such as "Research the latest on …". Pick a digest (or start from **Ask about this** on a run) and ask follow-ups; answers draw on your digests, and with **Research** on (the default) a message can also search the web and read pages, or start a full **research run** (the dispatch pipeline on your question, fresh, with no digest context; it shows up in History with its sources). Ask it to track or follow a topic and it drafts a new agent, with an optional schedule, as a card you can edit and then create; nothing is created until you click. Agents and dispatches made this way are tagged `chat`. The **About me** setting tells it what's relevant to you. Each chat turn is recorded like a run (its LLM calls, searches and fetches), so a turn's status, sources and time open the run inspector.
+
+**History** — runs and chats in one list, newest first, filtered by Everything, Chats, or one agent (its runs and the chats about them).
 
 ### Config menu
 
-**Dispatches** — enabled (**Active**) and disabled (**Archived**) dispatches: agent, label, tags, next and last run. Click a row to view the last output, edit the schedule, or run it immediately. Re-enable an archived dispatch without losing its schedule.
+**Dispatches** — enabled (**Active**) and disabled (**Archived**) dispatches: agent, label, tags, next and last run. **+ New dispatch** creates one by hand; **Or describe it in Ask** opens a chat with a draft. Click a row to view the last output, edit the schedule, or run it immediately. Re-enable an archived dispatch without losing its schedule.
 
-**Agents** — the agent library: all agents in the database, whether scheduled or not. Browse, create, edit, import, and export agents here.
+**Agents** — the agent library: all agents in the database, whether scheduled or not. Browse, create (**+ New agent**, or **Or describe it in Ask**), edit, import, and export agents here.
 
 **Settings** — provider, keys, and personalization (see [Settings](#settings)).
 
@@ -323,7 +327,7 @@ Tool bindings are inferred automatically from the type and don't need to be set 
 
 ### Creating and scheduling an agent
 
-1. **Config → Agents → New agent** — give it a name, label, goal template, sources, and optionally a color swatch
+1. **Config → Agents → + New agent** — give it a name, label, goal template, sources, and optionally a color swatch
 2. Save — the agent appears in the agent library immediately
 3. Click **Schedule** on the new row — the dispatch sheet opens with the agent pre-selected
 4. Enter the prompt the agent will run with (e.g. "SF local news digest"), set frequency and time, save
@@ -349,7 +353,7 @@ Accessible from Config → Agents → Edit or by clicking a row. Fields map dire
 
 ### Other UI features
 
-- **New** — create a dispatch or an agent
+- **New chat** — open Ask on an empty thread, from anywhere
 - **Run now** — run a dispatch immediately; running dispatches show live progress
 - **Stop** — cancel a running job; shows live elapsed time while running
 - **Tags** on agents and dispatches, for filtering the dispatch list
@@ -385,6 +389,24 @@ User=youruser
 WorkingDirectory=/path/to/dispatch
 ExecStart=/path/to/dispatch/dispatch-env/bin/python main.py --serve
 Restart=on-failure
+# Optional hardening (install outside /home, e.g. /opt/dispatch): the server only writes its .env (Settings) and the database
+Environment=DISPATCH_DB_PATH=/var/lib/dispatch/search_history.db
+StateDirectory=dispatch
+StateDirectoryMode=0700
+UMask=0077
+ReadWritePaths=/path/to/dispatch/.env
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target
@@ -395,6 +417,14 @@ sudo systemctl enable --now dispatch
 ```
 
 The server reads `.env` from the working directory. On startup it records scheduled runs it missed while down and catches up the latest one (see `DISPATCH_CATCH_UP_HOURS`).
+
+## Tests
+
+```bash
+python3 -m unittest test_fetch_guard
+```
+
+Run from the repo root with the venv active (needs `requests`). The tests start local HTTP servers on 127.0.0.1 and check that model-chosen fetches refuse loopback, private, link-local, CGNAT, unique-local and multicast peers, redirects included.
 
 ## Tools
 
@@ -417,11 +447,13 @@ server.py           # FastAPI HTTP server and web UI
 job_manager.py      # job queue, APScheduler schedules, missed-run catch-up
 metrics.py          # per-run event capture, rollups, self-checks, stats
 digests.py          # shared reading layer over past digests (previous-run recall, Ask)
+fetch_guard.py      # public-address-only HTTP sessions for model-chosen URLs
 chat.py             # Ask tab: digest chat with optional web research
 db.py               # SQLite schema, CRUD, and YAML seed loader
 tools.py            # Tool definitions (web_search, web_fetch) and dispatch
 ui.html             # single-page web UI (served at /)
 logs.py             # CLI tool for reviewing session history
+test_fetch_guard.py # tests for fetch_guard
 requirements.txt
 .env.example
 search_history.db   # created on first run (gitignored)
