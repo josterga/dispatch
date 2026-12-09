@@ -101,6 +101,8 @@ class ChatRequest(BaseModel):
     output_template: Optional[str] = None
     sources: Optional[list[str]] = None
     freshness: Optional[str] = None
+    fresh: bool = False  # no digests in the run: recall_runs=0, dedupe_today=False
+    recall_dispatch_id: Optional[int] = None  # recall only this dispatch's last digests (dedupe_today=False)
 
     @field_validator("messages", mode="before")
     @classmethod
@@ -174,10 +176,11 @@ def _update_env_file(updates: dict[str, str]) -> None:
 
 def _resolve_config(body: ChatRequest) -> tuple[str, Optional[DomainConfig]]:
     if body.goal_template:
+        from chat import RESEARCH_OUTPUT
         config = DomainConfig(
             agent_name="inline",
             goal_template=body.goal_template,
-            output_template=body.output_template or "",
+            output_template=body.output_template or RESEARCH_OUTPUT,
             sources=body.sources or [],
             freshness=body.freshness,
         )
@@ -390,6 +393,7 @@ class AgentRequest(BaseModel):
     color: Optional[int] = None
     tags: list[str] = []
     recall_runs: Optional[int] = None  # None = default (2); 0 = off
+    search_categories: Optional[str] = None  # SearXNG categories, e.g. "general,news"; None = general
 
 
 @app.get("/api/tools")

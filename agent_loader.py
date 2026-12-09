@@ -20,6 +20,7 @@ def agent_row_to_config(row: dict) -> DomainConfig:
                 sources=sq.get("sources", []),
                 query_count=sq.get("query_count", 4),
                 freshness=sq.get("freshness"),
+                search_categories=sq.get("search_categories"),
             ))
 
     return DomainConfig(
@@ -36,6 +37,7 @@ def agent_row_to_config(row: dict) -> DomainConfig:
         direct_sources=json.loads(row.get("direct_sources") or "[]"),
         tool_bindings=json.loads(row.get("tool_bindings") or "[]"),
         recall_runs=2 if row.get("recall_runs") is None else int(row["recall_runs"]),
+        search_categories=row.get("search_categories") or None,
     )
 
 

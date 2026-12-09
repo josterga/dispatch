@@ -144,6 +144,7 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         ("color", "INTEGER"),
         ("tags", "TEXT"),  # JSON list of lowercase tags
         ("recall_runs", "INTEGER"),  # previous digests shown to the synthesizer; NULL = default (2), 0 = off
+        ("search_categories", "TEXT"),  # SearXNG categories, e.g. "general,news"; NULL = general
     ]:
         try:
             conn.execute(f"ALTER TABLE agents ADD COLUMN {col} {typedef}")
@@ -961,7 +962,7 @@ _AGENT_FIELDS = [
     "sources", "sub_queries", "tool_bindings", "direct_sources",
     "freshness", "planner_query_count", "max_validator_loops",
     "validate_links", "fetch_content",
-    "is_builtin", "color", "tags", "recall_runs", "created_at", "updated_at",
+    "is_builtin", "color", "tags", "recall_runs", "search_categories", "created_at", "updated_at",
 ]
 
 

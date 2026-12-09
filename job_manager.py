@@ -1,3 +1,4 @@
+import dataclasses
 import io
 import sys
 import threading
@@ -490,6 +491,10 @@ class JobManager:
         try:
             query = next((m.content for m in reversed(body.messages) if m.role == "user"), "")
             config = inline_config or self.pipeline_configs.get(agent_name)
+            recall_id = getattr(body, "recall_dispatch_id", None)
+            if config is not None and (getattr(body, "fresh", False) or recall_id):
+                config = dataclasses.replace(config, recall_runs=2 if recall_id else 0, dedupe_today=False,
+                                             recall_dispatch_id=recall_id)
             out = execute_pipeline(self.client, session_id, config, query, cancel_event, on_tee=self._tee_setter(job_id))
         finally:
             _status, _result, _err = out["status"], out["result"], out["error"]

@@ -1,7 +1,10 @@
 import os
 import re
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from typing import Optional
 
 import requests
@@ -131,25 +134,106 @@ def _brave_search(query: str, freshness: Optional[str] = None) -> tuple[Optional
 
 
 _SEARXNG_TIME_RANGE = {"d": "day", "w": "week", "m": "month", "y": "year"}
+SEARXNG_RESULTS = int(os.getenv("SEARXNG_RESULTS", "10"))  # SearXNG has no quota; Brave keeps SEARCH_RESULTS_PER_PROVIDER
+SEARXNG_CATEGORIES = ("general", "news", "it", "science")
+# With freshness set, a hit whose publishedDate is older than this many days is dropped (window + slack)
+_FRESH_MAX_DAYS = {"d": 3, "w": 14, "m": 45, "y": 400}
+_TRACK_PARAM = re.compile(r"^(utm_|at_)|^(fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)$", re.I)  # same as the inbox's
 
 
-def _searxng_search(query: str, freshness: Optional[str] = None) -> tuple[Optional[list], Optional[str]]:
+def norm_url(url: str) -> str:
+    """Merge key for a URL: lowercase host without www., no scheme/fragment/tracking params/trailing "/"
+    (the inbox's ukey rules). The URL itself when it has no host."""
+    try:
+        p = urllib.parse.urlsplit((url or "").strip())
+    except ValueError:
+        return url or ""
+    if not p.netloc:
+        return url or ""
+    q = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True)
+                                if not _TRACK_PARAM.match(k)])
+    host = p.netloc.lower()
+    host = host[4:] if host.startswith("www.") else host
+    return host + p.path.rstrip("/") + (f"?{q}" if q else "")
+
+
+def search_categories(value: Optional[str]) -> list[str]:
+    """An agent's search_categories ("general,news") as known SearXNG categories; general when none."""
+    cats = [c.strip().lower() for c in (value or "").split(",")]
+    return [c for c in dict.fromkeys(cats) if c in SEARXNG_CATEGORIES] or ["general"]
+
+
+def _published(hit: dict) -> Optional[datetime]:
+    v = hit.get("publishedDate")
+    if not v:
+        return None
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _searxng_search(query: str, freshness: Optional[str] = None, categories: Optional[str] = None,
+                    info: Optional[dict] = None) -> tuple[Optional[list], Optional[str]]:
+    """SearXNG JSON API. News is a separate request without time_range: SearXNG skips every engine that can't filter
+    by time (2026-11-17: news with time_range=week was Bing News only, 9 results vs 76), so news is filtered on
+    publishedDate here. info (dict) gets: categories, unresponsive engines, stale drops, engines per result URL."""
     searxng_url = os.getenv("SEARXNG_URL", "").rstrip("/")
     if not searxng_url:
         return None, None
-    try:
-        params: dict = {"q": query, "format": "json"}
-        if freshness and freshness in _SEARXNG_TIME_RANGE:
+    cats = search_categories(categories)
+    web = [c for c in cats if c != "news"]
+    groups = ([(",".join(web), True)] if web else []) + ([("news", False)] if "news" in cats else [])
+
+    def one(cat: str, timed: bool) -> dict:
+        params: dict = {"q": query, "format": "json", "categories": cat}
+        if timed and freshness in _SEARXNG_TIME_RANGE:
             params["time_range"] = _SEARXNG_TIME_RANGE[freshness]
         r = requests.get(f"{searxng_url}/search", params=params, timeout=15)
         r.raise_for_status()
-        hits = r.json().get("results", [])
-        results = [{"title": h.get("title", ""), "url": h.get("url", ""), "content": h.get("content", "")} for h in hits][:SEARCH_RESULTS_PER_PROVIDER]
-        print(f"[searxng_search] {len(results)} results")
-        return results, None
+        return r.json()
+
+    try:
+        with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+            answers = list(pool.map(lambda g: one(*g), groups))
     except Exception as e:
         print(f"[searxng_search] ERROR: {e}")
         return None, str(e)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=_FRESH_MAX_DAYS[freshness]) if freshness in _FRESH_MAX_DAYS else None
+    lists, stale, unresponsive = [], 0, set()
+    for d in answers:
+        unresponsive.update(f"{n}: {why}" for n, why in d.get("unresponsive_engines", []))
+        keep = []
+        for h in d.get("results", []):
+            pub = _published(h)
+            if cutoff and pub and pub < cutoff:
+                stale += 1
+                continue
+            keep.append((h, pub))
+        lists.append(keep)
+    # Interleave the categories (each list in SearXNG's score order: more engines agreeing ranks higher)
+    results, seen, engines = [], set(), {}
+    for row in zip_longest(*lists):
+        for x in row:
+            if x is None:
+                continue
+            h, pub = x
+            url = h.get("url") or ""
+            if not url or norm_url(url) in seen:
+                continue
+            seen.add(norm_url(url))
+            content = h.get("content") or ""
+            results.append({"title": h.get("title", ""), "url": url,
+                            "content": f"({pub.date().isoformat()}) {content}" if pub else content})
+            engines[url] = h.get("engines") or []
+    results = results[:SEARXNG_RESULTS]
+    if info is not None:
+        info.update(categories=cats, unresponsive=sorted(unresponsive), stale_dropped=stale,
+                    engines={r["url"]: engines[r["url"]] for r in results})
+    print(f"[searxng_search] {len(results)} results ({','.join(cats)}; {stale} stale dropped"
+          + (f"; out: {', '.join(sorted(x.split(':')[0] for x in unresponsive))}" if unresponsive else "") + ")")
+    return results, None
 
 
 def _ddg_search(query: str, freshness: Optional[str] = None) -> tuple[Optional[list], Optional[str]]:
@@ -173,19 +257,21 @@ def _timed(fn, *args) -> tuple[Optional[list], Optional[str], int]:
     return results, err, int((time.monotonic() - t0) * 1000)
 
 
-def call_web_search(query: str, freshness: Optional[str] = None) -> dict:
+def call_web_search(query: str, freshness: Optional[str] = None, categories: Optional[str] = None) -> dict:
     """Search all configured providers in parallel and merge by URL.
 
     The result's "meta" (per-provider status/timing/count, every merged hit with its rank in each
     provider) is for run metrics only: callers pop it before handing results to a model.
     """
-    print(f'[web_search] Searching for: "{query}"' + (f" [freshness={freshness}]" if freshness else ""))
+    print(f'[web_search] Searching for: "{query}"' + (f" [freshness={freshness}]" if freshness else "")
+          + (f" [categories={categories}]" if categories else ""))
+    searxng_info: dict = {}
     t0 = time.monotonic()
     ollama_ready = time.time() >= _ollama_failure_until
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
-            "searxng": pool.submit(_timed, _searxng_search, query, freshness),
+            "searxng": pool.submit(_timed, _searxng_search, query, freshness, categories, searxng_info),
             "brave": pool.submit(_timed, _brave_search, query, freshness),
         }
         if ollama_ready:
@@ -212,6 +298,9 @@ def call_web_search(query: str, freshness: Optional[str] = None) -> dict:
             meta_providers[name] = {"status": "off"}
         else:
             meta_providers[name] = {"status": "ok", "ms": ms, "count": len(res)}
+            if name == "searxng":
+                meta_providers[name].update({k: searxng_info[k] for k in ("categories", "unresponsive", "stale_dropped")
+                                             if k in searxng_info})
 
     seen: dict[str, dict] = {}
     merged = []
@@ -223,14 +312,18 @@ def call_web_search(query: str, freshness: Optional[str] = None) -> dict:
             if not url:
                 continue
             raw += 1
-            if url in seen:
-                seen[url]["by"][name] = rank
+            key = norm_url(url)  # http/https, www., utm_ and trailing "/" variants of one page merge
+            if key in seen:
+                seen[key]["by"][name] = rank
                 continue
-            seen[url] = {"url": url, "title": (result.get("title") or "")[:200], "by": {name: rank}}
+            seen[key] = {"url": url, "title": (result.get("title") or "")[:200], "by": {name: rank}}
             merged.append(result)
+    for hit in seen.values():
+        if hit["url"] in searxng_info.get("engines", {}):
+            hit["engines"] = searxng_info["engines"][hit["url"]]
     meta = {
         "providers": meta_providers,
-        "hits": [dict(seen[r["url"]], rank=i) for i, r in enumerate(merged, 1)],
+        "hits": [dict(seen[norm_url(r["url"])], rank=i) for i, r in enumerate(merged, 1)],
         "raw": raw,
         "dupes": raw - len(merged),
         "ddg_fallback": "ddg" in answers,

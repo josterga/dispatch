@@ -459,10 +459,10 @@ body.theme-light .btn-primary { color: white !important; }
 .drawer-footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-shrink: 0; }
 
 /* ── Agent sheet ── */
-#agent-sheet, #agent-config-sheet, #settings-sheet {
+#agent-sheet, #agent-config-sheet, #settings-sheet, #search-sheet {
   display: none; position: absolute; inset: 0; z-index: 50;
 }
-#agent-sheet.open, #agent-config-sheet.open, #settings-sheet.open { display: block; }
+#agent-sheet.open, #agent-config-sheet.open, #settings-sheet.open, #search-sheet.open { display: block; }
 .sheet-bd { position: absolute; inset: 0; background: oklch(0 0 0 / 0.5); }
 .agent-sheet-panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: 520px;
@@ -846,6 +846,9 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
       <div style="display:flex;align-items:center;gap:6px">
         <button class="run-pill" id="run-pill-m" hidden onclick="openRunPill()"></button>
         <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn-mobile" title="Toggle theme"></button>
+        <button class="btn btn-sm mob-new-chat" onclick="openSearchSheet()" title="Search" aria-label="Search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><line x1="20" y1="20" x2="15.5" y2="15.5"/></svg>
+        </button>
         <button class="btn btn-sm mob-new-chat" onclick="startChat('', { focus: true })" title="New chat" aria-label="New chat">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M17.5 3.5l3 3L12 15H9v-3z"/></svg>
         </button>
@@ -868,6 +871,10 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
           <button class="run-pill" id="run-pill" hidden onclick="openRunPill()"></button>
           <button class="btn btn-ghost btn-sm" onclick="refreshAll()" title="Refresh">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 20 11 15 11"/><path d="M20 11A8 8 0 1 0 18 16.5"/></svg>
+          </button>
+          <button class="btn btn-sm" onclick="openSearchSheet()" title="Search the web (one research run)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><line x1="20" y1="20" x2="15.5" y2="15.5"/></svg>
+            Search
           </button>
           <button class="btn btn-sm" onclick="startChat('', { focus: true })">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
@@ -988,6 +995,40 @@ button.tag-chip.active { color: var(--fg); border-color: var(--accent); backgrou
     </div>
     <div class="sheet-body" id="settings-sheet-body"></div>
     <div class="sheet-ftr" id="settings-sheet-ftr"></div>
+  </div>
+</div>
+
+<!-- ── Search sheet ── -->
+<div id="search-sheet">
+  <div class="sheet-bd" onclick="closeSearchSheet()"></div>
+  <div class="agent-sheet-panel">
+    <div class="sheet-hdr">
+      <div>
+        <h2 style="margin:0;font-size:15px;font-weight:600">Search</h2>
+        <p class="sheet-subtitle">One research run on the web: plans searches, reads results, writes an answer.</p>
+      </div>
+      <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="closeSearchSheet()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" style="display:flex;flex-direction:column;gap:14px">
+      <div><label for="search-q" style="display:block;font-size:12px;font-weight:500;color:var(--fg-2);margin-bottom:5px">Question</label>
+        <textarea id="search-q" rows="3" placeholder="What do you want to find out?" style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--fg);font-size:13px;font-family:inherit;resize:vertical"
+          onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitSearch(); }"></textarea></div>
+      <div><label for="search-fresh" style="display:block;font-size:12px;font-weight:500;color:var(--fg-2);margin-bottom:5px">Time range</label>
+        <select id="search-fresh" style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--fg);font-size:13px;font-family:inherit">
+          <option value="">Any time</option><option value="d">Past day</option><option value="w">Past week</option>
+          <option value="m">Past month</option><option value="y">Past year</option>
+        </select></div>
+      <div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg-2);cursor:pointer">
+          <input type="checkbox" id="search-include" onchange="updateSearchDigests()"> Include digests</label>
+        <select id="search-from" disabled onchange="updateSearchDigests()" style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--fg);font-size:13px;font-family:inherit;margin-top:8px"></select>
+        <div id="search-hint" style="font-size:11px;color:var(--fg-3);margin-top:4px"></div>
+      </div>
+    </div>
+    <div class="sheet-ftr"><span id="search-status" style="font-size:12px;color:var(--fg-3)"></span>
+      <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="submitSearch()">Search</button></div>
   </div>
 </div>
 
@@ -3693,6 +3734,7 @@ async function openAgentConfigSheet(name) {
     ${f('cfg-desc', 'Description', inp('cfg-desc', agent?.description))}
     ${f('cfg-tags', 'Tags', inp('cfg-tags', parseTags(agent?.tags).join(', '), 'text', 'e.g. world, news'), 'Comma-separated; every dispatch of this agent gets them')}
     ${f('cfg-recall', 'Recall previous digests', inp('cfg-recall', agent?.recall_runs ?? 2, 'number'), 'How many earlier digests of the same dispatch the writer sees, to mark repeats as Update/New. 0 = off')}
+    ${f('cfg-cats', 'Search categories', inp('cfg-cats', agent?.search_categories ?? '', 'text', 'general'), 'SearXNG categories for web searches, comma-separated: general, news, it, science. Empty = general')}
     <div><label style="display:block;font-size:12px;font-weight:500;color:var(--fg-2);margin-bottom:8px">Color</label><input type="hidden" id="cfg-color" value="${initHue}"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${colorSwatches}</div></div>
     <hr style="border:none;border-top:1px solid var(--line)">
     <div>
@@ -3862,6 +3904,7 @@ async function saveAgentConfig() {
     color: parseInt(document.getElementById('cfg-color')?.value) || null,
     tags: splitTags(document.getElementById('cfg-tags')?.value),
     recall_runs: Math.max(0, Math.min(5, parseInt2('cfg-recall', 2))),
+    search_categories: (document.getElementById('cfg-cats')?.value ?? '').replace(/\s+/g, '').toLowerCase() || null,
   };
 
   const isEdit = !!_editingAgentName;
@@ -4028,6 +4071,58 @@ async function saveSettings() {
     <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="saveSettings()">Save</button>
   `;
 }
+
+// ── Search: one research run, digests left out unless "Include digests" is ticked ──
+function openSearchSheet() {
+  const on = d => (d.enabled ? 1 : 0), name = d => String(d.label || d.agent || d.id);
+  const ds = [...allDispatches].sort((a, b) => (on(b) - on(a)) || name(a).localeCompare(name(b)));
+  document.getElementById('search-from').innerHTML = '<option value="all">All digests</option>' +
+    ds.map(d => `<option value="${d.id}">${esc(name(d))}${d.enabled ? '' : ' (archived)'}</option>`).join('');
+  document.getElementById('search-status').textContent = '';
+  updateSearchDigests();
+  document.getElementById('search-sheet').classList.add('open');
+  document.getElementById('search-q').focus();
+}
+
+function closeSearchSheet() {
+  document.getElementById('search-sheet').classList.remove('open');
+}
+
+function updateSearchDigests() {
+  const include = document.getElementById('search-include').checked;
+  const from = document.getElementById('search-from');
+  from.disabled = !include;
+  document.getElementById('search-hint').textContent = !include
+    ? 'Web only: no digests reach the run.'
+    : from.value === 'all'
+      ? 'Leaves out or shortens stories your other digests covered in the last 20 hours.'
+      : "Sees this dispatch's last 2 digests and marks what changed as Update.";
+}
+
+async function submitSearch() {
+  const q = document.getElementById('search-q').value.trim();
+  const status = document.getElementById('search-status');
+  if (!q) { status.textContent = 'type a question first'; return; }
+  const body = { goal_template: q, messages: [{ role: 'user', content: q }] };
+  const fresh = document.getElementById('search-fresh').value;
+  if (fresh) body.freshness = fresh;
+  const from = document.getElementById('search-from').value;
+  if (!document.getElementById('search-include').checked) body.fresh = true;
+  else if (from !== 'all') body.recall_dispatch_id = parseInt(from, 10);
+  status.textContent = 'starting…';
+  try {
+    const res = await fetch('/api/jobs', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) { status.textContent = `error ${res.status}`; return; }
+    const { session_id } = await res.json();
+    closeSearchSheet();
+    document.getElementById('search-q').value = '';
+    await jobStarted(session_id, 'Search');
+  } catch { status.textContent = 'failed'; }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('search-sheet').classList.contains('open')) closeSearchSheet();
+});
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('run-drawer').classList.contains('open')) closeRunDrawer();

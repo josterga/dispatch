@@ -182,14 +182,14 @@ def run_sources(session_id: int, snippet: int = 300) -> dict:
             "sources": [{"url": u} for u in urls(out)]}
 
 
-def previous_digests(session_id: int, n: int, max_chars: int = 6000) -> Optional[dict]:
-    """Earlier digests of the dispatch this run belongs to, for previous-run awareness.
+def previous_digests(session_id: int, n: int, max_chars: int = 6000, dispatch_id: Optional[int] = None) -> Optional[dict]:
+    """Earlier digests of the dispatch this run belongs to (or of `dispatch_id`), for previous-run awareness.
 
     {block, urls: {url: date}, headings (latest run), when (latest run), runs, chars}, or None (no dispatch, n=0, no history).
     """
     if n <= 0:
         return None
-    dispatch_id = db.session_dispatch_id(session_id)
+    dispatch_id = dispatch_id or db.session_dispatch_id(session_id)
     if not dispatch_id:
         return None
     prev = db.recent_outputs(dispatch_id, n, before_session=session_id)

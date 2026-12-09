@@ -21,7 +21,7 @@ from prompts import (
     PROMPT_AGGREGATOR, PROMPT_PREVIOUS, PROMPT_PLANNER_PREVIOUS, PROMPT_PLANNER_STRICT, PROMPT_ELSEWHERE,
     _FRESHNESS_LABELS,
 )
-from tools import TOOLS, call_web_search, call_web_fetch, dispatch_tool
+from tools import TOOLS, call_web_search, call_web_fetch, dispatch_tool, norm_url
 
 load_dotenv(override=True)
 
@@ -299,7 +299,8 @@ def empty_result_text(pipeline) -> str:
 def _load_previous(session_id: int, config: DomainConfig) -> Optional[dict]:
     """Earlier digests of this run's dispatch (previous-run awareness), or None. Never fails the run."""
     try:
-        prev = digests.previous_digests(session_id, config.recall_runs)
+        prev = digests.previous_digests(session_id, config.recall_runs,
+                                        dispatch_id=getattr(config, "recall_dispatch_id", None))
     except Exception as e:
         print(f"[pipeline] recall: WARNING: could not load previous digests ({type(e).__name__}: {e})")
         return None
@@ -586,7 +587,7 @@ class AgentPipeline:
                 return q, call_web_fetch(q, trusted=q in self._direct_urls), t0
             if allowed and "web_search" not in allowed:
                 return q, {"skipped": "web_search not bound"}, t0
-            return q, call_web_search(q, freshness=self.freshness), t0
+            return q, call_web_search(q, freshness=self.freshness, categories=self.config.search_categories), t0
 
         all_results = []
         direct_pages: dict[str, str] = {}  # URL sources (Direct Fetch): kept whole, not trimmed like search snippets
@@ -610,7 +611,7 @@ class AgentPipeline:
                                        truncated=len(content) > 10000, round=self._round,
                                        inbox={k: v for k, v in ib.items() if k != "item_urls"} if ib else None, **meta)
                     else:
-                        new = sum(1 for r in result.get("results") or [] if r.get("url") and r.get("url") not in self._seen_results)
+                        new = sum(1 for r in result.get("results") or [] if r.get("url") and norm_url(r["url"]) not in self._seen_results)
                         self.rec.event("search", "searcher", q, sub=self.sub, start=t0, ok="results" in result,
                                        error=result.get("error"), round=self._round, new_results=new, **meta)
                     if result and not result.get("error"):
@@ -621,9 +622,9 @@ class AgentPipeline:
                             trimmed = []
                             for r in result.get("results") or []:
                                 url = r.get("url", "")
-                                if url in self._seen_results:
+                                if norm_url(url) in self._seen_results:
                                     continue
-                                self._seen_results.add(url)
+                                self._seen_results.add(norm_url(url))
                                 trimmed.append({"title": r.get("title", ""), "url": url, "content": r.get("content", "")[:1500]})
                         else:
                             if result.get("content"):
@@ -979,6 +980,7 @@ class MultiAgentPipeline:
                 planner_query_count=min(sq.query_count, PLANNER_QUERY_COUNT),
                 validate_links=self.config.validate_links,
                 freshness=sq.freshness or self.config.freshness,
+                search_categories=sq.search_categories or self.config.search_categories,
             )
             sub_pipeline = AgentPipeline(self.client, self.session_id, sub_config, self.cancel_event, sub=sq.label)
             with rec.phase("pipeline", sub=sq.label):
