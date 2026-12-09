@@ -125,7 +125,8 @@ Config → Agents → **Import** or `POST /api/agents/import` with a YAML body. 
 | `direct_sources` | list | `[]` | URLs fetched directly, bypassing the planner. `{today}` substitution supported |
 | `sub_queries` | list | null | Multi-track pipelines — each track runs an isolated search pass (see Pipeline modes) |
 | `tool_bindings` | list | `["web_search"]` | Tools available to this agent. Empty list = all tools |
-| `freshness` | string | null | Date filter: `d` `w` `m` `y` |
+| `freshness` | string | null | Date filter: `d` `w` `m` `y`. SearXNG hits older than the window (d 3, w 14, m 45, y 400 days) are dropped |
+| `search_categories` | string | null | SearXNG categories, e.g. `general,news` or `general,it` (null = general). `news` runs as its own request, filtered on each hit's date |
 | `planner_query_count` | integer | `5` | Number of search queries the planner generates |
 | `max_validator_loops` | integer | `1` | How many times the validator can request additional searches |
 | `validate_links` | bool | `false` | HEAD-check each result URL and drop dead ones before synthesis |
@@ -263,6 +264,7 @@ Open **Config → Settings** in the web UI to change these at any time. A server
 | `OLLAMA_API_KEY` | — | Ollama Cloud web search key — [ollama.com](https://ollama.com) |
 | `BRAVE_API_KEY` | — | Brave Search — 2K queries/month free |
 | `SEARXNG_URL` | unset | Self-hosted SearXNG base URL |
+| `SEARXNG_RESULTS` | `10` | SearXNG hits kept per search (Brave keeps `SEARCH_RESULTS_PER_PROVIDER`) |
 | `LOCATION` | unset | City/region injected into planner prompt for location-aware searches |
 | `USER_PROFILE` | unset | "About me" text given to the Ask tab so answers fit you |
 | `CONTEXT_BUDGET` | `cloud` | `cloud` / `local` / `minimal` — controls content truncation for local models |
@@ -297,6 +299,8 @@ Open **Config → Settings** in the web UI to change these at any time. A server
 The web UI (`/`) is a single-page app: **Digest · Ask · Dashboard** tabs plus a **Config** menu, and a **History** sidebar. On mobile the tab bar is Digest · Ask · Dashboard · History · Config. First load opens Digest; after that the last tab is restored.
 
 **New chat** (top bar and mobile header) is the main action: it opens Ask on an empty thread. Agents and dispatches can be drafted there or created by hand from their Config lists.
+
+**Search** (top bar and mobile header) runs the full pipeline on one question: question, time range, and **Include digests** (off by default). Off runs fresh, with no digest context; on with **All** adds other dispatches' digests from the last 20 hours; on with one dispatch adds that dispatch's last 2 digests. The same fields work on `POST /api/jobs` and `/v1/chat/completions`: `"fresh": true` or `"recall_dispatch_id": <id>`.
 
 ### Tabs
 
